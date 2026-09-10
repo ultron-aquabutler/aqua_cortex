@@ -46,10 +46,13 @@ services:
     # by Friday from commit that landed the dim-assertion + success-marker
     # + 3584-dim config. To roll a new version, rebuild with the same
     # Dockerfile + capture the resulting digest from `docker images --digests`,
-    # then update both `image:` AND `image_digest:` so a future force-pull
-    # re-checks the digest against the registry.
+    # then update the `image:` reference below.
+    #
+    # 2026-09-10 (kanban t_c89314ab): removed the bogus `image_digest:` key —
+    # it is NOT part of the Compose spec and `docker stack deploy` hard-fails
+    # with "Additional property image_digest is not allowed". The @sha256
+    # suffix on `image:` is already the digest pin; a second key is redundant.
     image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:c3ebd9a956280b264eda283295c944f48d752f2bc7586e38ebfaff1864854883
-    image_digest: sha256:c3ebd9a956280b264eda283295c944f48d752f2bc7586e38ebfaff1864854883
     networks:
       - traefik_proxy
     environment:
