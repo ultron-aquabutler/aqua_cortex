@@ -11,6 +11,16 @@ import httpx
 log = logging.getLogger("aqua_cortex.embedder")
 
 
+class EmbeddingDimMismatch(RuntimeError):
+    """Raised when the upstream returns vectors whose dimension does not
+    match the configured ``dim``. The caller should let this propagate so
+    the indexer exits non-zero — sending a wrong-dim vector downstream to
+    Meilisearch silently produces a 400 there and the daily cron just
+    'failed silently for 5+ days' (see kanban t_29c21e9e). Fail-fast here
+    surfaces the problem in the very first log line of the run.
+    """
+
+
 @dataclass
 class Embedder:
     base_url: str
@@ -74,10 +84,25 @@ class Embedder:
                         vecs.append(None)
                         continue
                     if len(vec) != self.dim:
-                        log.warning(
-                            "embedder: expected dim=%d, got %d (model changed?)",
-                            self.dim,
-                            len(vec),
+                        # Fail-fast on dim drift. The previous behavior was to
+                        # log a WARNING and continue, which let the wrong-dim
+                        # vector flow to Meilisearch's `userProvided` embedder
+                        # settings (which validates dim server-side) — the
+                        # upsert would 400, the indexer would exit 1, and the
+                        # daily cron task would silently fail for days because
+                        # the cron label hides it from the daily report
+                        # (verified 2026-09-10, kanban t_29c21e9e).
+                        #
+                        # Raise with the actual returned dim + the configured
+                        # dim + the model name so the on-call can fix the
+                        # config (`embed_dim = N` in aqua_cortex.toml) or
+                        # swap the loaded model on the llama.cpp server.
+                        raise EmbeddingDimMismatch(
+                            f"embedder: expected dim={self.dim}, got {len(vec)} "
+                            f"for model={self.model!r}. Either update "
+                            f"embed_dim in aqua_cortex.toml to {len(vec)}, or "
+                            f"swap the model loaded on the llama.cpp server "
+                            f"to one that returns {self.dim}-dim vectors."
                         )
                     vecs.append(vec)
                 # Pad any missing positions so the index matches the batch.

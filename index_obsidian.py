@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cortex import __version__
 from cortex.chunker import chunk_markdown
 from cortex.config import IndexerConfig
-from cortex.embedder import Embedder
+from cortex.embedder import Embedder, EmbeddingDimMismatch
 from cortex.meili import MeiliClient, load_api_key
 from cortex.schema import CortexDocument, make_chunk_id
 from cortex.wiki_links import parse_wikilinks, resolve_services
@@ -202,7 +202,42 @@ def run(cfg: IndexerConfig) -> int:
         cfg.meili_index,
         elapsed,
     )
-    log.info("index now reports %d documents", meili.count())
+    final_count = meili.count()
+    log.info("index now reports %d documents", final_count)
+
+    # Smoke-success marker. A daily watcher can then alert if today's marker
+    # is missing — this is the canary that catches the 'silent failure for
+    # 5+ days' pattern that hid the dim-mismatch bug (kanban t_29c21e9e).
+    # The path defaults to a container-local dir that survives the task if
+    # the swarm service mounts a writable volume there; the env var lets
+    # the service spec point at any persistent path without rebuilding.
+    marker_dir = os.environ.get("AQUA_CORTEX_MARKER_DIR", "/var/lib/aqua_cortex")
+    marker_name = f"success_{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"
+    marker_path = Path(marker_dir) / marker_name
+    try:
+        marker_path.parent.mkdir(parents=True, exist_ok=True)
+        marker_path.write_text(
+            f"indexed_at={datetime.now(timezone.utc).isoformat(timespec='seconds')}\n"
+            f"docs={len(docs)}\n"
+            f"index_count={final_count}\n"
+            f"model={cfg.llama_model}\n"
+            f"embed_dim={cfg.embed_dim}\n"
+            f"application={cfg.application}\n",
+            encoding="utf-8",
+        )
+        log.info("wrote success marker to %s", marker_path)
+    except OSError as exc:
+        # Non-fatal: log loudly but still return 0 because the index
+        # itself succeeded. The watcher can be tightened later to alert
+        # on the missing marker too, but failing the run would mask the
+        # actual success of the indexing.
+        log.error(
+            "failed to write success marker to %s (%s) — "
+            "run succeeded but the smoke-watch will alert",
+            marker_path,
+            exc,
+        )
+
     return 0
 
 
@@ -220,6 +255,12 @@ def main(argv: list[str] | None = None) -> int:
     cfg = IndexerConfig.load(args.config)
     try:
         return run(cfg)
+    except EmbeddingDimMismatch as exc:
+        # Headline log line — no traceback noise. The original WARNING
+        # was missed for 5+ days (kanban t_29c21e9e); make this loud and
+        # single-line so it shows up first in journald.
+        log.error("INDEXER_ABORT: %s", exc)
+        return 10
     except Exception:
         log.exception("indexer crashed")
         return 1

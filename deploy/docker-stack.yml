@@ -42,7 +42,14 @@ secrets:
 
 services:
   aqua_cortex_indexer:
-    image: registry.loc.wallacearizona.us/aqua_cortex_indexer:latest
+    # 2026-09-10 (kanban t_29c21e9e): image tag is pinned to the SHA built
+    # by Friday from commit that landed the dim-assertion + success-marker
+    # + 3584-dim config. To roll a new version, rebuild with the same
+    # Dockerfile + capture the resulting digest from `docker images --digests`,
+    # then update both `image:` AND `image_digest:` so a future force-pull
+    # re-checks the digest against the registry.
+    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:c3ebd9a956280b264eda283295c944f48d752f2bc7586e38ebfaff1864854883
+    image_digest: sha256:c3ebd9a956280b264eda283295c944f48d752f2bc7586e38ebfaff1864854883
     networks:
       - traefik_proxy
     environment:
@@ -53,13 +60,24 @@ services:
       # use httpx.AsyncClient(verify=False)); switch to verify=True if
       # you ever ship a production CA into the image.
       LLAMA_URL: "https://llama.loc.wallacearizona.us"
-      LLAMA_MODEL: "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+      # 2026-09-10 (kanban t_29c21e9e): the llama.cpp server on the home
+      # swarm only has `qwen2.5-7b-instruct-q4_k_m.gguf` loaded and
+      # returns 3584-dim regardless of model name. Update both
+      # LLAMA_MODEL and EMBED_DIM together if Ultron swaps the loaded
+      # model. See aqua_cortex.toml for the matching defaults.
+      LLAMA_MODEL: "qwen2.5-7b-instruct-q4_k_m.gguf"
+      EMBED_DIM: "3584"
       MEILI_URL: "https://meili.loc.wallacearizona.us"
       MEILI_INDEX: "aqua_cortex"
       MEILI_KEY_FILE: "/run/secrets/meili_master_key"
       # application is overridable here per-run; defaults to the value
       # set in aqua_cortex.toml when unset.
       AQUA_CORTEX_VAULT_PATHS: "/vault/AquaButler"
+      # Success-marker dir (kanban t_29c21e9e): the indexer writes
+      # `success_YYYY-MM-DD` here on a clean run. The dir is backed by
+      # the bind-mount declared under volumes; a watcher can then alert
+      # if today's marker is missing.
+      AQUA_CORTEX_MARKER_DIR: "/var/lib/aqua_cortex"
     secrets:
       - meili_master_key
     volumes:
@@ -71,6 +89,15 @@ services:
         source: /mnt/Stor1/appdata/obsidian/Obsidian Vault
         target: /vault
         read_only: true
+      # Success-marker dir (kanban t_29c21e9e). Local bind-mount on
+      # ironman keeps the `success_<date>` files between runs. The path
+      # is owned by root so the container's `cortex` user can write to
+      # it; if you change the source dir, `chmod 1777` or similar so the
+      # UID 1000 inside the container can write.
+      - type: bind
+        source: /var/lib/aqua_cortex
+        target: /var/lib/aqua_cortex
+        read_only: false
     deploy:
       mode: replicated
       replicas: 0

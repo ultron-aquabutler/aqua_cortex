@@ -14,6 +14,10 @@ We stand up two stub servers in the test process:
 
 The test then drives the real `index_obsidian.py` as a subprocess, asserts
 the chunk count and that the search relevance check passes.
+
+2026-09-10 (kanban t_29c21e9e): extended with `test_writes_success_marker`
+which asserts the new `AQUA_CORTEX_MARKER_DIR` contract — a `success_YYYY-MM-DD`
+file must exist with the expected metadata after a clean run.
 """
 from __future__ import annotations
 
@@ -22,9 +26,11 @@ import json
 import math
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -320,6 +326,66 @@ embed_dim = {EMBED_DIM}
                 any("ph-sensor" in p for p in doc_paths),
                 f"ph-sensor doc not in top-3, got {doc_paths}",
             )
+
+
+class SuccessMarkerTest(unittest.TestCase):
+    """Regression test for kanban t_29c21e9e.
+
+    Asserts that the indexer writes a `success_<date>` marker file to the
+    configured marker dir on a clean run, with the metadata a watcher
+    needs (timestamp, doc count, model, dim, application).
+    """
+
+    def test_writes_success_marker(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        fixtures = repo_root / "tests" / "fixtures" / "vault"
+        fixture_cfg = repo_root / "tests" / "fixtures" / "aqua_cortex.test.toml"
+
+        marker_dir = Path(tempfile.mkdtemp(prefix="aqua_cortex_marker_"))
+        try:
+            run_id = f"smoke-marker-{int.from_bytes(os.urandom(4), 'big')}"
+            state = _FakeMeiliState()
+            with _FakeEmbedServer() as embed, _FakeMeiliServer(state) as meili:
+                env = os.environ.copy()
+                env.update({
+                    "AQUA_CORTEX_APPLICATION": "smoke",
+                    "LLAMA_URL": embed.base_url,
+                    "LLAMA_MODEL": "stub",
+                    "MEILI_URL": meili.base_url,
+                    "MEILI_INDEX": run_id,
+                    "AQUA_CORTEX_MEILI_KEY": "smoke-key",
+                    "AQUA_CORTEX_MARKER_DIR": str(marker_dir),
+                    "PYTHONPATH": str(repo_root),
+                    "PYTHONUNBUFFERED": "1",
+                })
+                proc = subprocess.run(
+                    [sys.executable, "index_obsidian.py", "--config", str(fixture_cfg)],
+                    cwd=str(repo_root),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                if proc.returncode != 0:
+                    self.fail(
+                        "indexer exited non-zero\n"
+                        f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+                    )
+
+            # Find the marker file. The name includes today's UTC date.
+            markers = list(marker_dir.glob("success_*"))
+            self.assertEqual(
+                len(markers), 1,
+                f"expected exactly one success marker, got {markers}",
+            )
+            body = markers[0].read_text(encoding="utf-8")
+            self.assertIn("indexed_at=", body)
+            self.assertIn("docs=", body)
+            self.assertIn("model=stub", body)
+            self.assertIn(f"embed_dim={EMBED_DIM}", body)
+            self.assertIn("application=smoke", body)
+        finally:
+            shutil.rmtree(marker_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

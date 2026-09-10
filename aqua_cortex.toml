@@ -23,7 +23,19 @@ vault_paths = [
 # Inside a host that is attached to the llamacpp overlay you can override to
 # the overlay VIP `http://llamacpp_llama-server:18080` for lower latency.
 llama_url  = "https://llama.loc.wallacearizona.us"
-llama_model = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+# 2026-09-10 (kanban t_29c21e9e): the llama.cpp server on the home swarm
+# currently only has `qwen2.5-7b-instruct-q4_k_m.gguf` loaded (verified
+# via GET /v1/models — only that one model is in the list). The server
+# returns 3584-dim embeddings regardless of model name requested in the
+# /v1/embeddings body — llama-server doesn't switch the underlying model
+# for embedding requests. So `LLAMA_MODEL` is set to whatever the server
+# has loaded today, and `embed_dim` below matches what it returns.
+# When Ultron swaps the loaded model (e.g. loads a proper
+# nomic-embed-text-v1.5.Q4_K_M.gguf → 768-dim), BOTH `llama_model` and
+# `embed_dim` (or `EMBED_DIM` env) must be updated together; the indexer
+# will hard-fail at the first batch if they disagree (see embedder.py
+# EmbeddingDimMismatch).
+llama_model = "qwen2.5-7b-instruct-q4_k_m.gguf"
 
 # Meilisearch on the home swarm (docker-tools stack). The master key is
 # mounted as a Docker secret at /run/secrets/meili_master_key.
@@ -46,6 +58,10 @@ chunk_overlap = 75
 embed_batch_size = 1
 
 # Output dimensionality. Must match what llama.cpp returns. The current
-# Qwen2.5-1.5B model returns 1536-dim (verified 2026-08-26 against the
-# live home-swarm endpoint). If we swap to nomic-embed-text this becomes 768.
-embed_dim = 1536
+# loaded model (qwen2.5-7b-instruct-q4_k_m.gguf) returns 3584-dim
+# (verified 2026-09-10, kanban t_29c21e9e). The default here matches
+# reality — the indexer will refuse to run if the server starts returning
+# a different dim. `EMBED_DIM` env var overrides this at runtime so the
+# swarm service spec can switch in lockstep with `LLAMA_MODEL` without
+# rebuilding the image.
+embed_dim = 3584

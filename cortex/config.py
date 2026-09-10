@@ -71,7 +71,13 @@ class IndexerConfig:
                 embed_batch_size=int(
                     idx.get("embed_batch_size", defaults.embed_batch_size)
                 ),
-                embed_dim=int(idx.get("embed_dim", defaults.embed_dim)),
+                # embed_dim: env override wins so the swarm service spec can
+                # swap the llama.cpp backend's model + dim in lockstep
+                # without rebuilding the image. Kanban t_29c21e9e: the live
+                # llama.cpp returned 3584-dim regardless of model name asked
+                # for, so the dim is now a runtime knob rather than a baked
+                # image constant.
+                embed_dim=int(os.environ.get("EMBED_DIM") or idx.get("embed_dim", defaults.embed_dim)),
             )
         # Vault paths may also come from env (colon-separated) when no TOML exists.
         if not cfg.vault_paths:
