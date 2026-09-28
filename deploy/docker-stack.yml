@@ -85,11 +85,17 @@ services:
       - meili_master_key
     volumes:
       # RO bind-mount of the Obsidian vault. The vault is the homelab NFS
-      # share at /mnt/Stor1/appdata/obsidian/Obsidian Vault/ on the manager
-      # node; mount it on every node where the indexer might run (cron can
-      # land on any worker).
+      # share exported from TrueNAS. The /mnt/Stor1 indirect autofs tree
+      # has not contained an `appdata` key since 2026-08-26 (verified live
+      # 2026-09-28 kanban t_b97a9b0f) — bind sources through that path
+      # produce docker ENOENT on ironman. Use the per-node direct-mount
+      # path /mnt/nfs-appdata-<node>/... that the infra-bootstrap
+      # playbook wires up via fstab; the cron placement constraint pins
+      # this service to ironman so /mnt/nfs-appdata-ironman is correct.
+      # If you ever drop the ironman placement constraint, route via a
+      # cluster-wide CSI volume or per-node label substitution.
       - type: bind
-        source: /mnt/Stor1/appdata/obsidian/Obsidian Vault
+        source: /mnt/nfs-appdata-ironman/obsidian/Obsidian Vault
         target: /vault
         read_only: true
       # Success-marker dir (kanban t_29c21e9e). Local bind-mount on
