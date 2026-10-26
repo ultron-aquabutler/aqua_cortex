@@ -13,7 +13,7 @@ and a CLI.
 ```
 ┌──────────────────────────────┐
 │ Obsidian vault (NFS share)   │
-│ /mnt/Stor1/appdata/obsidian  │
+│ /mnt/nfs-appdata-<node>/…    │
 └──────────────┬───────────────┘
                │ read-only bind mount
                ▼
@@ -119,7 +119,7 @@ as a pure string tag, never as a code path:
    ```toml
    application = "greenhouse"            # <-- only this needs to differ
    vault_paths = [
-     "/mnt/Stor1/appdata/obsidian/Obsidian Vault/Greenhouse",
+     "/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/Greenhouse",
    ]
    ```
 3. Run `python3 index_obsidian.py --config aqua_cortex.greenhouse.toml`.
@@ -283,7 +283,12 @@ the indexer is pointed at the Traefik-fronted public hostname
 `https://llama.loc.wallacearizona.us` rather than the in-overlay VIP.
 
 The vault is bind-mounted read-only at `/vault` from the homelab NFS
-share (`/mnt/Stor1/appdata/obsidian/Obsidian Vault`).
+share (`/mnt/nfs-appdata-ironman/obsidian/Obsidian Vault` on ironman,
+`/mnt/shared-appdata/obsidian/Obsidian Vault` on thor/deadpool). The
+indexed subtree is selected by `AQUA_CORTEX_VAULT_PATHS` inside the
+container — as of 2026-10-26 that is `/vault/Homelab/30-AquaButler`
+(the vault was reorganised on ~2026-10-23; the old top-level
+`AquaButler/` directory no longer exists).
 
 > **Historical note:** on 2026-08-26 cluster-wide image pulls from
 > `registry.loc.wallacearizona.us` were briefly returning

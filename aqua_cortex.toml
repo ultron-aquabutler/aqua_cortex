@@ -13,8 +13,23 @@ application = "pool"
 
 # Vault roots to walk (recursively). Multiple paths supported. On the home
 # swarm the NFS mount is /mnt/Stor1/appdata/obsidian/Obsidian Vault/.
+#
+# 2026-10-26 (Bryan, option b): the Obsidian vault was reorganised on
+# ~2026-10-23 and the old top-level `AquaButler/` directory no longer exists
+# in the LIVE vault. The AquaButler docs now live under
+# `Homelab/30-AquaButler/`. The stale path made the indexer exit 2
+# ("no vault paths resolved"). The container-side path
+# (AQUA_CORTEX_VAULT_PATHS) is the authoritative one; this toml is the
+# fallback for running the indexer directly on a host.
+#
+# NOTE the path difference: the LIVE vault is the NFS export mounted at
+# /mnt/nfs-appdata-ironman/obsidian/... (ironman) and
+# /mnt/shared-appdata/obsidian/... (thor, deadpool). The
+# /mnt/Stor1/appdata/obsidian/... mount on hermes is a STALE separate copy
+# with the pre-reorg layout — it still has a top-level `AquaButler/` and its
+# `Homelab/` has no `30-AquaButler`. Do not point this at /mnt/Stor1.
 vault_paths = [
-  "/mnt/Stor1/appdata/obsidian/Obsidian Vault/AquaButler",
+  "/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/30-AquaButler",
 ]
 
 # llama.cpp /v1/embeddings endpoint (OpenAI-compatible). Default to the

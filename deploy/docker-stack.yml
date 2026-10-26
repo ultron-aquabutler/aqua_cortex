@@ -52,7 +52,7 @@ services:
     # it is NOT part of the Compose spec and `docker stack deploy` hard-fails
     # with "Additional property image_digest is not allowed". The @sha256
     # suffix on `image:` is already the digest pin; a second key is redundant.
-    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:c3ebd9a956280b264eda283295c944f48d752f2bc7586e38ebfaff1864854883
+    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:d2187d4a96c3c5d9ee7aa71af66da7c365c0526f8297c7bbd3a95e58a280458f
     networks:
       - traefik_proxy
     environment:
@@ -75,7 +75,30 @@ services:
       MEILI_KEY_FILE: "/run/secrets/meili_master_key"
       # application is overridable here per-run; defaults to the value
       # set in aqua_cortex.toml when unset.
-      AQUA_CORTEX_VAULT_PATHS: "/vault/AquaButler"
+      #
+      # 2026-10-26 (Bryan, option b): the Obsidian vault was reorganised on
+      # ~2026-10-23 and the old top-level `AquaButler/` directory no longer
+      # exists in the LIVE vault. The AquaButler docs now live under
+      # `Homelab/30-AquaButler/`. The stale `/vault/AquaButler` path made the
+      # container exit 2 ("no vault paths resolved") and the service sat at
+      # 0/1 with no successful run since 2026-09-10.
+      #
+      # Candidates considered (Bryan's call, option b chosen):
+      #   (a) /vault/AquaButler-Server      ->  1 md  (new hardware doc only)
+      #   (b) /vault/Homelab/30-AquaButler  ->  2 md  <-- CHOSEN (canonical
+      #                                             post-consolidation area)
+      #   (c) /vault/90-Archive/AquaButler  ->  123 md (archived content)
+      #   (d) scale to 0, leave it to the Aqua Swarm deploy
+      #
+      # Verified live on the Home Swarm 2026-10-26: task reached "Complete",
+      # marker /var/lib/aqua_cortex/success_2026-10-26 written
+      # (docs=18, index_count=3250), Meilisearch index grew 3250 -> 3268.
+      #
+      # NOTE: the container-side path below is authoritative. The
+      # aqua_cortex.toml fallback uses the host-side equivalent
+      # (/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/30-AquaButler)
+      # for running the indexer directly on a host.
+      AQUA_CORTEX_VAULT_PATHS: "/vault/Homelab/30-AquaButler"
       # Success-marker dir (kanban t_29c21e9e): the indexer writes
       # `success_YYYY-MM-DD` here on a clean run. The dir is backed by
       # the bind-mount declared under volumes; a watcher can then alert
