@@ -59,7 +59,14 @@ services:
       MEILI_KEY_FILE: "/run/secrets/meili_master_key"
       # application is overridable here per-run; defaults to the value
       # set in aqua_cortex.toml when unset.
-      AQUA_CORTEX_VAULT_PATHS: "/vault/AquaButler"
+      #
+      # 2026-10-26 (Bryan, option b, t_8f5fab6b): the Obsidian vault was
+      # reorganised on ~2026-10-23 and the old top-level `AquaButler/`
+      # directory no longer exists in the LIVE vault. The stale
+      # `/vault/AquaButler` path made the indexer exit 2 ("no vault paths
+      # resolved"). The canonical post-consolidation area is
+      # `Homelab/30-AquaButler/`.
+      AQUA_CORTEX_VAULT_PATHS: "/vault/Homelab/30-AquaButler"
     secrets:
       - meili_master_key
     volumes:
