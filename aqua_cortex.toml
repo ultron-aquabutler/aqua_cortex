@@ -11,10 +11,16 @@
 # AquaButler pool deployment; flip this when indexing the next customer.
 application = "pool"
 
-# Vault roots to walk (recursively). Multiple paths supported. On the home
-# swarm the NFS mount is /mnt/Stor1/appdata/obsidian/Obsidian Vault/.
+# Vault roots to walk (recursively). Multiple paths supported.
+#
+# 2026-10-26 (Bryan, option b, t_8f5fab6b): the vault was reorganised on
+# ~2026-10-23 and the old top-level `AquaButler/` directory no longer
+# exists in the LIVE vault; the AquaButler docs now live under
+# `Homelab/30-AquaButler/`. The stale path made the indexer exit 2.
+# The /mnt/Stor1/appdata/obsidian mount is a STALE separate copy with the
+# pre-reorg layout — prefer the live per-node NFS mounts.
 vault_paths = [
-  "/mnt/Stor1/appdata/obsidian/Obsidian Vault/AquaButler",
+  "/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/30-AquaButler",
 ]
 
 # llama.cpp /v1/embeddings endpoint (OpenAI-compatible). Default to the
