@@ -3,7 +3,7 @@
     {
       "name": "DS_AQUA_CORTEX_JSON",
       "label": "aqua_cortex (JSON API)",
-      "description": "JSON API datasource pointing at the aqua_cortex snapshot endpoint. Install marcusolsson-json-datasource if missing: docker exec <grafana> grafana-cli plugins install marcusolsson-json-datasource",
+      "description": "JSON API datasource pointing at the aqua_cortex snapshot endpoint. Install marcusolsson-json-datasource if missing: POST /api/plugins/marcusolsson-json-datasource/install (Grafana 11.4+, plugin id unchanged after the upstream repo moved to grafana/grafana-json-datasource)",
       "type": "datasource",
       "pluginId": "marcusolsson-json-datasource",
       "pluginName": "JSON API"

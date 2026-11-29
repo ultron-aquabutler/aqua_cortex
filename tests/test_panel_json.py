@@ -130,5 +130,100 @@ class TestAquaCortexPanelJSON(unittest.TestCase):
         )
 
 
+class TestGrafanaImportNotes(unittest.TestCase):
+    """Guard the operator recipe in deploy/grafana-import-notes.md.
+
+    Each assertion below corresponds to a defect that was found by
+    actually running the documented commands against a real Grafana
+    11.4.0 (verified 2026-11-29). These are cheap regressions that
+    would otherwise only surface when an operator runs the guide.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.notes = (REPO_ROOT / "deploy" / "grafana-import-notes.md").read_text(
+            encoding="utf-8"
+        )
+
+    def test_import_uses_the_required_envelope(self) -> None:
+        """POSTing the bare panel JSON to /api/dashboards/import returns 422.
+
+        Grafana requires {"dashboard": ..., "inputs": [...], "overwrite": ...}.
+        """
+        self.assertIn(
+            "/api/dashboards/import",
+            self.notes,
+            msg="notes must document the import endpoint",
+        )
+        for key in ('"dashboard"', '"inputs"', '"overwrite"'):
+            self.assertIn(
+                key,
+                self.notes,
+                msg=f"notes must build the import envelope with {key}",
+            )
+
+    def test_notes_do_not_tell_operators_to_post_raw_panel_json(self) -> None:
+        """The old guide passed the raw panel file straight to the endpoint."""
+        self.assertNotIn(
+            "--data @grafana/aqua_cortex_panel.json",
+            self.notes,
+            msg="raw panel JSON is rejected with HTTP 422; use the envelope",
+        )
+
+    def test_notes_use_the_supported_grafana_cli_form(self) -> None:
+        """`grafana-cli` is deprecated; `grafana cli` is the supported form."""
+        for line in self.notes.splitlines():
+            if "grafana-cli" in line:
+                self.assertNotIn(
+                    "docker",
+                    line,
+                    msg=f"notes must not recommend the deprecated standalone "
+                    f"grafana-cli binary: {line.strip()!r}",
+                )
+
+    def test_notes_document_creating_the_datasource_first(self) -> None:
+        """Import succeeds without the datasource, but the panels then bind
+        to a uid that resolves to nothing. The guide must say to create it."""
+        self.assertIn(
+            "/api/datasources",
+            self.notes,
+            msg="notes must document creating the JSON API datasource",
+        )
+        self.assertIn(
+            "aqua-cortex-json",
+            self.notes,
+            msg="notes must use a concrete datasource uid",
+        )
+
+    def test_notes_do_not_use_nonexistent_docker_service_exec(self) -> None:
+        """`docker service exec` does not exist in Docker 29.9.3 (home swarm).
+
+        The prose may mention the command to warn operators off it, but no
+        copy-pasteable command block may use it.
+        """
+        for block in self._code_blocks():
+            self.assertNotIn(
+                "service exec",
+                block,
+                msg="docker service exec is unavailable on Docker 29.9.3",
+            )
+
+    def _code_blocks(self) -> list[str]:
+        """Return the contents of every fenced code block in the notes."""
+        blocks: list[str] = []
+        current: list[str] | None = None
+        for line in self.notes.splitlines():
+            if line.startswith("```"):
+                if current is None:
+                    current = []
+                else:
+                    blocks.append("\n".join(current))
+                    current = None
+                continue
+            if current is not None:
+                current.append(line)
+        return blocks
+
+
 if __name__ == "__main__":
     unittest.main()
