@@ -259,11 +259,17 @@ linker use, so a single edit covers all three surfaces. Per-call env
 overrides are documented in
 [`hermes-plugin/README.md`](hermes-plugin/README.md).
 
-### Phase 3 acceptance (verified 2026-08-28)
+### Phase 3 acceptance (Lane A verified 2026-11-30)
 
-- `tests/test_panel_json.py` — 9 tests pass: validates the Grafana export
-  shape (`schemaVersion`, `__inputs`, `__requires`, ≥3 table panels,
-  correct datasource UID on every panel).
+- `tests/test_panel_json.py` — 42 tests pass. Validates the Grafana
+  export shape (`schemaVersion`, `__inputs`, `__requires`, ≥3 table
+  panels, correct datasource UID on every panel) **and** the JSON API
+  datasource's actual query contract: no unknown target keys, section-
+  scoped field JSONPath, equal field lengths within a target, boolean
+  value mappings keyed `"true"`/`"false"`, and the 30-day threshold on
+  the computed `age_days` column. The path assertions are evaluated
+  against the committed example snapshot, so a regression that would
+  render an empty table fails the suite.
 - `tests/test_cli_smoke.py` — 3 tests pass against fake Meilisearch +
   fake llama.cpp on free localhost ports (offline / no live state).
 - `hermes aqua-cortex ping` against the live home swarm — `meili : OK
@@ -271,6 +277,15 @@ overrides are documented in
 - `hermes aqua-cortex query "what is the mosquitto cluster topology"`
   exits 0, prints answer text, prints ≥1 source citation (a doc path,
   a `kanban:t_<hex>` line, and a `swarm:<svc>=<state>` line).
+
+The panel's rows were verified offline by replaying the plugin's own
+evaluation path (`jsonpath-plus` 10.3.0 with `eval: false`, `jsonata`
+1.8.x, the plugin's `parseValues` and its field-length parity check)
+against `grafana/aqua_cortex_snapshot.example.json`: 58 / 74 / 50 rows,
+equal field lengths within every target. A live import still has to be
+re-run for the current revision — see
+[`deploy/grafana-import-notes.md`](deploy/grafana-import-notes.md) for
+the recipe and the plugin-version pin (v1.3.24) it requires.
 
 ---
 

@@ -3,7 +3,7 @@
     {
       "name": "DS_AQUA_CORTEX_JSON",
       "label": "aqua_cortex (JSON API)",
-      "description": "JSON API datasource pointing at the aqua_cortex snapshot endpoint. Install marcusolsson-json-datasource if missing: POST /api/plugins/marcusolsson-json-datasource/install (Grafana 11.4+, plugin id unchanged after the upstream repo moved to grafana/grafana-json-datasource)",
+      "description": "JSON API datasource pointing at the aqua_cortex snapshot file. The datasource URL is the directory that serves the snapshot; each panel target appends the snapshot file name in its urlPath. Install plugin marcusolsson-json-datasource version 1.3.24: releases 1.3.25+ require Grafana >= 11.6.0 and so will not load on the 11.4.0 target, and 1.3.25-1.3.27 ship a JSONata regression that breaks the age_days column. See deploy/grafana-import-notes.md.",
       "type": "datasource",
       "pluginId": "marcusolsson-json-datasource",
       "pluginName": "JSON API"
@@ -21,7 +21,7 @@
       "type": "datasource",
       "id": "marcusolsson-json-datasource",
       "name": "JSON API",
-      "version": ">=1.3.0"
+      "version": ">=1.3.24"
     },
     {
       "type": "grafana",
@@ -33,7 +33,7 @@
   "annotations": {
     "list": []
   },
-  "description": "aqua_cortex — joined view of AquaButler docs, kanban cards, live swarm state, and git history. Requires the aqua_cortex snapshot endpoint (see hermes-plugin/hermes_aqua_cortex.py snapshot).",
+  "description": "aqua_cortex — joined view of AquaButler docs, kanban cards, live swarm state, and git history. All three tables read the same aqua_cortex snapshot document; each table selects its own top-level section through the JSONPath of its fields (the plugin has no per-target section/path key — a field's JSONPath is evaluated against the document root).",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
@@ -63,10 +63,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
-            "align": "left",
-            "cellOptions": {
-              "type": "color-background"
-            }
+            "align": "left"
           }
         },
         "overrides": [
@@ -93,7 +90,7 @@
               {
                 "id": "mappings",
                 "value": [
-                  {"type": "value", "options": {"0": {"text": "✗", "color": "red"}, "1": {"text": "✓", "color": "green"}}}
+                  {"type": "value", "options": {"true": {"text": "✓", "color": "green"}, "false": {"text": "✗", "color": "red"}}}
                 ]
               }
             ]
@@ -109,9 +106,19 @@
                 }
               },
               {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {"color": "red", "value": null},
+                    {"color": "green", "value": 1}
+                  ]
+                }
+              },
+              {
                 "id": "mappings",
                 "value": [
-                  {"type": "value", "options": {"0": {"text": "✗", "color": "red"}, "1": {"text": "✓", "color": "green"}}}
+                  {"type": "value", "options": {"true": {"text": "✓", "color": "green"}, "false": {"text": "✗", "color": "red"}}}
                 ]
               }
             ]
@@ -122,15 +129,19 @@
         {
           "datasource": {"type": "marcusolsson-json-datasource", "uid": "${DS_AQUA_CORTEX_JSON}"},
           "refId": "doc-vs-running",
-          "urlPath": "/snapshot",
           "method": "GET",
-          "path": "doc_vs_running",
+          "urlPath": "/aqua_cortex_snapshot.json",
+          "queryParams": "",
+          "params": [],
+          "headers": [],
+          "body": "",
+          "cacheDurationSeconds": 300,
           "fields": [
-            {"name": "service", "jsonPath": "$.service", "type": "string"},
-            {"name": "documented", "jsonPath": "$.documented", "type": "boolean"},
-            {"name": "running", "jsonPath": "$.running", "type": "boolean"},
-            {"name": "swarm_state", "jsonPath": "$.swarm_state", "type": "string"},
-            {"name": "stack", "jsonPath": "$.stack", "type": "string"}
+            {"name": "service", "jsonPath": "$.doc_vs_running[*].service", "type": "string"},
+            {"name": "documented", "jsonPath": "$.doc_vs_running[*].documented", "type": "boolean"},
+            {"name": "running", "jsonPath": "$.doc_vs_running[*].running", "type": "boolean"},
+            {"name": "swarm_state", "jsonPath": "$.doc_vs_running[*].swarm_state", "type": "string"},
+            {"name": "stack", "jsonPath": "$.doc_vs_running[*].stack", "type": "string"}
           ]
         }
       ]
@@ -138,13 +149,13 @@
     {
       "id": 3,
       "title": "Doc Freshness",
-      "description": "How old is each doc? Cells turn red when oldest_doc_indexed_at > 30 days.",
+      "description": "How old is each doc? The age_days column is computed live by the datasource (JSONata) from oldest_doc_indexed_at; cells turn red when age_days > 30.",
       "type": "table",
       "datasource": {"type": "marcusolsson-json-datasource", "uid": "${DS_AQUA_CORTEX_JSON}"},
       "gridPos": {"h": 12, "w": 8, "x": 8, "y": 1},
       "options": {
         "showHeader": true,
-        "sortBy": [{"displayName": "oldest_doc_indexed_at", "desc": false}]
+        "sortBy": [{"displayName": "age_days", "desc": true}]
       },
       "fieldConfig": {
         "defaults": {
@@ -154,7 +165,7 @@
         },
         "overrides": [
           {
-            "matcher": {"id": "byName", "options": "oldest_doc_indexed_at"},
+            "matcher": {"id": "byName", "options": "age_days"},
             "properties": [
               {
                 "id": "custom.cellOptions",
@@ -169,10 +180,13 @@
                   "mode": "absolute",
                   "steps": [
                     {"color": "green", "value": null},
-                    {"color": "yellow", "value": 1700000000},
-                    {"color": "red", "value": 1735689600}
+                    {"color": "red", "value": 30}
                   ]
                 }
+              },
+              {
+                "id": "decimals",
+                "value": 1
               }
             ]
           }
@@ -182,15 +196,20 @@
         {
           "datasource": {"type": "marcusolsson-json-datasource", "uid": "${DS_AQUA_CORTEX_JSON}"},
           "refId": "doc-freshness",
-          "urlPath": "/snapshot",
           "method": "GET",
-          "path": "doc_freshness",
+          "urlPath": "/aqua_cortex_snapshot.json",
+          "queryParams": "",
+          "params": [],
+          "headers": [],
+          "body": "",
+          "cacheDurationSeconds": 300,
           "fields": [
-            {"name": "service", "jsonPath": "$.service", "type": "string"},
-            {"name": "doc_path", "jsonPath": "$.doc_path", "type": "string"},
-            {"name": "doc_title", "jsonPath": "$.doc_title", "type": "string"},
-            {"name": "oldest_doc_indexed_at", "jsonPath": "$.oldest_doc_indexed_at", "type": "string"},
-            {"name": "last_compose_change", "jsonPath": "$.last_compose_change", "type": "string"}
+            {"name": "service", "jsonPath": "$.doc_freshness[*].service", "type": "string"},
+            {"name": "doc_path", "jsonPath": "$.doc_freshness[*].doc_path", "type": "string"},
+            {"name": "doc_title", "jsonPath": "$.doc_freshness[*].doc_title", "type": "string"},
+            {"name": "oldest_doc_indexed_at", "jsonPath": "$.doc_freshness[*].oldest_doc_indexed_at", "type": "time"},
+            {"name": "age_days", "jsonPath": "doc_freshness.($string(oldest_doc_indexed_at) = \"\" ? null : ($millis() - $toMillis(oldest_doc_indexed_at))/86400000)", "language": "jsonata", "type": "number"},
+            {"name": "last_compose_change", "jsonPath": "$.doc_freshness[*].last_compose_change", "type": "string"}
           ]
         }
       ]
@@ -206,19 +225,31 @@
         "showHeader": true,
         "sortBy": [{"displayName": "when", "desc": true}]
       },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": []
+      },
       "targets": [
         {
           "datasource": {"type": "marcusolsson-json-datasource", "uid": "${DS_AQUA_CORTEX_JSON}"},
           "refId": "recent-activity",
-          "urlPath": "/snapshot",
           "method": "GET",
-          "path": "recent_activity",
+          "urlPath": "/aqua_cortex_snapshot.json",
+          "queryParams": "",
+          "params": [],
+          "headers": [],
+          "body": "",
+          "cacheDurationSeconds": 300,
           "fields": [
-            {"name": "when", "jsonPath": "$.when", "type": "string"},
-            {"name": "source", "jsonPath": "$.source", "type": "string"},
-            {"name": "service", "jsonPath": "$.service", "type": "string"},
-            {"name": "summary", "jsonPath": "$.summary", "type": "string"},
-            {"name": "doc_path", "jsonPath": "$.doc_path", "type": "string"}
+            {"name": "when", "jsonPath": "$.recent_activity[*].when", "type": "time"},
+            {"name": "source", "jsonPath": "$.recent_activity[*].source", "type": "string"},
+            {"name": "service", "jsonPath": "$.recent_activity[*].service", "type": "string"},
+            {"name": "summary", "jsonPath": "$.recent_activity[*].summary", "type": "string"},
+            {"name": "doc_path", "jsonPath": "$.recent_activity[*].doc_path", "type": "string"}
           ]
         }
       ]

@@ -34,16 +34,19 @@ surfaces on top of the Phase 2 joined index, both in
 This card covers Lane A only. Lane B is card `t_d1803314`; its
 acceptance evidence is added by that card's own wiki payload.
 
-**Verification note (2026-11-29):** the panel JSON was imported into a
-real Grafana **11.4.0** — the same version as the live
-`patroni-monitoring_grafana` service — and read back: `uid=aqua-cortex`,
-`schemaVersion=39`, exactly one `row` panel, three `table` panels with
-the required titles, and every table target carrying
-`datasource.uid` = the created datasource uid with
-`datasource.type` = `marcusolsson-json-datasource`. The live Grafana
-service does **not** yet have the JSON API plugin installed, and the
-snapshot endpoint is not yet served — so the live dashboard will show
-"No data" until both are done. See Troubleshooting below.
+**Verification note (2026-11-30):** the panel JSON is validated against
+the JSON API datasource's real query contract — the plugin's own upstream
+source (`grafana/grafana-json-datasource` v1.3.24) plus an offline
+simulation that replays the plugin's exact evaluation path
+(`jsonpath-plus` 10.3.0 with `eval: false`, `jsonata` 1.8.x, and the
+plugin's own `parseValues` / field-length parity check) against the
+committed example snapshot. All three tables resolve real rows
+(58 / 74 / 50, field lengths equal within each target). The live
+`patroni-monitoring_grafana` service is Grafana **11.4.0** and does
+**not** have the JSON API plugin installed, and the snapshot endpoint is
+not yet served — so the live dashboard will show "No data" until both are
+done, and the import must be re-run for the current revision of the
+panel. See Troubleshooting below.
 
 ---
 
@@ -91,9 +94,14 @@ row and three table sub-panels:
 
 Every table target references the single JSON API datasource input
 `DS_AQUA_CORTEX_JSON` (`marcusolsson-json-datasource`, `__requires`
-`>=1.3.0`). The datasource URL points at a snapshot JSON blob; each
-target reads one top-level section via the plugin's `path` field
-(`doc_vs_running`, `doc_freshness`, `recent_activity`).
+`>=1.3.24`). The datasource URL is the base directory that serves the
+snapshot; each target appends `/aqua_cortex_snapshot.json` via
+`urlPath` and selects its own top-level section through the JSONPath of
+its fields (`$.doc_vs_running[*]…`, `$.doc_freshness[*]…`,
+`$.recent_activity[*]…`). The plugin has no per-target section key —
+field JSONPath is evaluated against the document root, so a root-level
+path such as `$.service` resolves to nothing and the table renders
+empty.
 
 The full operator recipe — plugin install, datasource creation, the
 import envelope, and the read-back acceptance check — is in
@@ -114,6 +122,20 @@ worth knowing before running it:
 - The upstream plugin repo moved to `grafana/grafana-json-datasource`.
   The **plugin id did not change** — it is still
   `marcusolsson-json-datasource`, which is what the panel references.
+- **Pin the plugin to v1.3.24.** The target Grafana is 11.4.0, and every
+  later release declares a `grafanaDependency` it cannot satisfy —
+  1.3.25–1.3.27 need `>= 11.6.0`, 1.3.28 needs `>= 12.0.0`, and 1.4.x
+  needs `>= 12.0.0-0`. Grafana refuses to load a plugin whose
+  dependency is unmet, so installing "latest" downloads a plugin that
+  never loads. 1.3.25–1.3.27 additionally ship a JSONata regression
+  (`jsonata` 2.x returns a Promise the plugin does not await, so the
+  `age_days` column renders as `[object Promise]` — upstream issue
+  #540); 1.3.24 pins `jsonata ^1.8.x`, whose `evaluate()` is
+  synchronous.
+- The `Doc Freshness` table computes an `age_days` column (JSONata) so
+  the "older than 30 days" rule can be expressed as a threshold on a
+  number. A threshold on the raw timestamp cannot express a rolling
+  30-day window.
 
 The Grafana API is reachable from inside the home-swarm overlay as
 `http://patroni-monitoring_grafana:3000`. The public hostname
