@@ -26,6 +26,14 @@ jobs:
         run: |
           python -m unittest tests.test_smoke_index -v
 
+      - name: Run deploy-wrapper test (registry auth flag)
+        # Guards the --with-registry-auth contract: the Swarm agent's
+        # registry credential is carried by the deploy invocation alone, so
+        # a deploy that drops the flag makes the agent pull anonymously and
+        # get HTTP 401. See deploy/deploy-stack.sh and kanban t_ddf559e1.
+        run: |
+          bash deploy/tests/test-deploy-stack.sh
+
   phase3:
     runs-on: ubuntu-latest
     steps:
