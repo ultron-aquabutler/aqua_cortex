@@ -342,9 +342,26 @@ MEILI_KEY_FILE=/tmp/meili.key python3 index_obsidian.py
 docker build -t registry.loc.wallacearizona.us/aqua_cortex_indexer:latest .
 docker push registry.loc.wallacearizona.us/aqua_cortex_indexer:latest
 
-docker --context home-swarm-manager stack deploy \
-  -c deploy/docker-stack.yml aqua_cortex
+./deploy/deploy-stack.sh \
+  --compose deploy/docker-stack.yml \
+  --stack aqua_cortex \
+  --context home-swarm-manager \
+  --detach
 ```
+
+> **Use `deploy/deploy-stack.sh`, not a bare `docker stack deploy`.**
+> The indexer image is pinned by digest in `deploy/docker-stack.yml`, so the
+> Swarm agent must pull it. The agent's registry credential comes only from
+> the deploy invocation — `--with-registry-auth` has no compose-file
+> equivalent and defaults to FALSE — so a bare `docker stack deploy`
+> re-creates the service with no agent credential and every task that needs
+> the blob pulls anonymously and gets HTTP 401. The script passes the flag,
+> refuses to deploy if you disable it, and refuses to deploy if the
+> deploying user holds no credential for the registry.
+>
+> Run it as the user whose `~/.docker/config.json` holds the registry
+> credential (on the manager that is `ultron`) — never under `sudo`, which
+> resets `HOME` to `/root`.
 
 The indexer service is declared in `deploy/docker-stack.yml` with
 `replicas: 0` and the `swarm.cronjob.*` schedule labels attached to the
