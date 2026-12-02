@@ -20,10 +20,18 @@
 #      aqua_cortex on a swarm WITHOUT docker-tools_cronjob (e.g. a fresh
 #      test cluster), you can deploy the standalone scheduler service
 #      below by running:
-#         docker --context <mgr> stack deploy \
-#           -c deploy/cron-aqua_cortex.yml aqua_cortex
+#         ./deploy/deploy-stack.sh \
+#           --compose deploy/cron-aqua_cortex.yml \
+#           --stack aqua_cortex \
+#           --context <mgr>
 #      and replace `aqua_cortex_indexer` in docker-stack.yml with a
 #      version that does NOT carry the swarm.cronjob.* labels.
+#
+#      Use deploy/deploy-stack.sh, NOT a bare `docker stack deploy`: the
+#      agent registry credential is carried by the deploy invocation alone
+#      (--with-registry-auth has no compose-file equivalent and defaults to
+#      FALSE), so a bare deploy makes the agent pull anonymously and get
+#      HTTP 401.
 #
 # Why a single scheduler on the cluster instead of per-stack daemons?
 # IPAM collision: two swarm-cronjob daemons attached to the same
