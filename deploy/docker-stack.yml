@@ -172,11 +172,26 @@ services:
         constraints:
           - node.labels.hostname == ironman
       # swarm.cronjob.* labels are picked up by the crazymax/swarm-cronjob
-      # daemon declared in deploy/cron-aqua_cortex.yml. They cause the
-      # service to scale 0 -> 1 at 03:00 UTC and back to 0 when the task
-      # exits.
+      # daemon (crazymax/swarm-cronjob in the docker-tools stack). They cause
+      # the service to scale 0 -> 1 at the scheduled time and back to 0 when
+      # the task exits.
+      #
+      # 2026-12-15 (kanban t_aa2a0184): the label set was corrected to match
+      # the two proven-working targets on this cluster (docker-tools_cleanup
+      # and docker-tools_shepherd). The daemon honours `swarm.cronjob.tz`;
+      # the per-service `swarm.cronjob.schedule-timezone` label is NOT a
+      # swarm-cronjob label and was ignored — the daemon's own container TZ
+      # (America/Phoenix) decided the fire time.
+      #
+      # Measured, not assumed: every historical success marker on ironman is
+      # stamped 00:0x -0700 == 07:0x UTC (e.g. success_2026-12-06 at
+      # 00:05 -0700, indexed_at=2026-12-06T07:05:06+00:00). That is
+      # midnight America/Phoenix. Pinning `swarm.cronjob.tz=America/Phoenix`
+      # makes that explicit and independent of the daemon container's env.
+      #
+      # NOTE the old comment here claimed 03:00 UTC. That was wrong.
       labels:
         - "swarm.cronjob.enable=true"
         - "swarm.cronjob.schedule=@daily"
-        - "swarm.cronjob.schedule-timezone=UTC"
+        - "swarm.cronjob.tz=America/Phoenix"
         - "swarm.cronjob.skip-running=false"

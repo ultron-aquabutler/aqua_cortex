@@ -281,15 +281,22 @@ daemon (verified live 2026-08-26: `invalid pool request: Pool overlaps with
 other one on this address space`). The intended production path is to
 **not** deploy that file; rely on `docker-tools_cronjob`.
 
-**Schedule:** `swarm.cronjob.schedule=@daily` + `schedule-timezone=UTC`.
-Note that the `docker-tools_cronjob` daemon runs with its own `TZ=America/Phoenix`
-env and does NOT honour the per-service `schedule-timezone` label, so
-the actual fire time is **midnight America/Phoenix (UTC-7) = 07:00 UTC**
-on the schedule date — not the labelled 03:00 UTC. If you need a strict
-03:00 UTC trigger, change the daemon's TZ env in the docker-tools stack,
-or override the schedule in `deploy/docker-stack.yml` to a specific
-UTC cron expression that maps to your desired hour in MST
-(e.g. `0 0 20 * * *` = 20:00 UTC = 13:00 MST).
+**Schedule:** `swarm.cronjob.schedule=@daily` + `swarm.cronjob.tz=America/Phoenix`.
+
+The `docker-tools_cronjob` daemon (crazymax/swarm-cronjob v1.16.1) honours
+`swarm.cronjob.tz`; there is no per-service `schedule-timezone` label. The
+daemon container's own `TZ=America/Phoenix` env otherwise decides the fire
+time, so the actual fire is **midnight America/Phoenix (UTC-7) = 07:00 UTC**
+on the schedule date. Measured: every historical success marker on ironman is
+stamped 00:0x -0700 (e.g. `success_2026-12-06` at 00:05 -0700,
+`indexed_at=2026-12-06T07:05:06+00:00`).
+
+Pin `swarm.cronjob.tz` explicitly (as `docker-tools_cleanup` and
+`docker-tools_shepherd` both do) so the fire time does not depend on the
+daemon container's env. If you need a strict 03:00 UTC trigger, change the
+daemon's TZ env in the docker-tools stack, or override the schedule in
+`deploy/docker-stack.yml` to a specific UTC cron expression that maps to your
+desired hour in MST (e.g. `0 0 20 * * *` = 20:00 UTC = 13:00 MST).
 
 Both stacks mount the existing `meili_master_key` Docker secret at
 `/run/secrets/meili_master_key` (the indexer reads it on startup) and
