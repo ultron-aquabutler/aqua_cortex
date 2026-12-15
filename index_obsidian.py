@@ -7,7 +7,7 @@ in kanban / git / swarm-event sources.
 
 Usage:
     python3 index_obsidian.py
-    AQUA_CORTEX_VAULT_PATHS=/path/to/vault/AquaButler python3 index_obsidian.py
+    AQUA_CORTEX_VAULT_PATHS=/path/to/vault/Homelab/30-AquaButler python3 index_obsidian.py
 
 Env overrides (see cortex/config.py for the full list):
     AQUA_CORTEX_CONFIG    path to aqua_cortex.toml
@@ -59,7 +59,19 @@ def _resolve_vault_paths(cfg: IndexerConfig) -> list[Path]:
         roots.append(p)
     if not roots:
         # Default: look for the homelab NFS mount on a known layout.
+        #
+        # 2026-10-26 (Bryan, option b): the Obsidian vault was reorganised on
+        # ~2026-10-23 — the old top-level `AquaButler/` directory no longer
+        # exists in the LIVE vault; the AquaButler docs now live under
+        # `Homelab/30-AquaButler/`. The pre-reorg guesses below are kept only
+        # as a last-resort fallback for hosts still serving the OLD layout.
+        # The canonical live mount is /mnt/nfs-appdata-<node>/obsidian/...
+        # (ironman, thor, deadpool, ...); see aqua_cortex.toml for the
+        # authoritative default. Do NOT point at /mnt/Stor1 — that is a stale
+        # separate copy with the pre-reorg layout.
         for guess in [
+            Path("/mnt/nfs-appdata-ironman/obsidian/Obsidian Vault/Homelab/30-AquaButler"),
+            Path("/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/30-AquaButler"),
             Path("/mnt/Stor1/appdata/obsidian/Obsidian Vault/AquaButler"),
             Path("/mnt/Stor1/appdata/obsidian/Obsidian Vault"),
         ]:

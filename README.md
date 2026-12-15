@@ -13,7 +13,7 @@ and a CLI.
 ```
 ┌──────────────────────────────┐
 │ Obsidian vault (NFS share)   │
-│ /mnt/Stor1/appdata/obsidian  │
+│ /mnt/nfs-appdata-<node>/…    │
 └──────────────┬───────────────┘
                │ read-only bind mount
                ▼
@@ -54,9 +54,11 @@ and a CLI.
   Docker context. No new deploys.
 - **Credentials:** the existing `meili_master_key` Docker secret is the only
   auth. Read at `/run/secrets/meili_master_key`. No new credentials.
-- **Schedule:** `deploy/cron-aqua_cortex.yml` runs the indexer once a day
-  at 03:00 UTC via swarm-cronjob; the linker runs immediately after in the
-  same task slot.
+- **Schedule:** `swarm.cronjob.schedule=@daily` — the cluster-wide
+  `docker-tools_cronjob` daemon runs the indexer once a day at **midnight
+  America/Phoenix (07:00 UTC)**; the linker runs immediately after in the
+  same task slot. (`deploy/cron-aqua_cortex.yml` is the standalone escape
+  hatch and is NOT deployed — see the deploy section for the IPAM collision.)
 
 ## Phase 2 — Live-state linker
 
@@ -119,7 +121,7 @@ as a pure string tag, never as a code path:
    ```toml
    application = "greenhouse"            # <-- only this needs to differ
    vault_paths = [
-     "/mnt/Stor1/appdata/obsidian/Obsidian Vault/Greenhouse",
+     "/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/Greenhouse",
    ]
    ```
 3. Run `python3 index_obsidian.py --config aqua_cortex.greenhouse.toml`.
@@ -281,15 +283,50 @@ daemon (verified live 2026-08-26: `invalid pool request: Pool overlaps with
 other one on this address space`). The intended production path is to
 **not** deploy that file; rely on `docker-tools_cronjob`.
 
-**Schedule:** `swarm.cronjob.schedule=@daily` + `schedule-timezone=UTC`.
-Note that the `docker-tools_cronjob` daemon runs with its own `TZ=America/Phoenix`
-env and does NOT honour the per-service `schedule-timezone` label, so
-the actual fire time is **midnight America/Phoenix (UTC-7) = 07:00 UTC**
-on the schedule date — not the labelled 03:00 UTC. If you need a strict
-03:00 UTC trigger, change the daemon's TZ env in the docker-tools stack,
-or override the schedule in `deploy/docker-stack.yml` to a specific
-UTC cron expression that maps to your desired hour in MST
-(e.g. `0 0 20 * * *` = 20:00 UTC = 13:00 MST).
+**Schedule:** `swarm.cronjob.schedule=@daily` + `swarm.cronjob.tz=America/Phoenix`.
+
+The `docker-tools_cronjob` daemon (crazymax/swarm-cronjob v1.16.1) recognises
+**exactly seven** `swarm.cronjob.*` labels: `enable`, `schedule`,
+`skip-running`, `replicas`, `registry-auth`, `query-registry` and `scaledown`.
+Its label parser is a `switch` with **no default case**, so any other label is
+**silently ignored**. Verified two ways: the running daemon's own binary
+contains no `schedule-timezone` or `.tz` label string, and upstream
+`internal/app/app.go` has no such `case`.
+
+So **both** `swarm.cronjob.schedule-timezone=UTC` (the old value) and
+`swarm.cronjob.tz=America/Phoenix` are inert decoration. The fire time is
+decided by the **daemon container's** timezone: the daemon calls
+`cron.New(cron.WithParser(...))` with no `cron.WithLocation(...)`, so
+robfig/cron falls back to `time.Local` — which inside the daemon container is
+`TZ=America/Phoenix`. Measured live: the daemon's `date` prints
+`10:29:35-0700 MST` while UTC is `17:29:35Z`.
+
+The actual fire is therefore **midnight America/Phoenix (UTC-7) = 07:00 UTC**
+on the schedule date — which is exactly what `@daily` + the daemon's TZ env
+produces. Measured independently: every historical success marker on ironman is
+stamped 00:0x -0700 (e.g. `success_2026-12-06` at 00:05 -0700,
+`indexed_at=2026-12-06T07:05:06+00:00`).
+
+The `swarm.cronjob.tz` label is kept for parity with the two proven siblings on
+this cluster (`docker-tools_cleanup`, `docker-tools_shepherd` — whose own `tz`
+labels are equally inert) and for forward-compatibility if a future daemon
+release adds it. **It does not affect the fire time today.** If you need a
+strict 03:00 UTC trigger, change the daemon's `TZ` env in the docker-tools
+stack, or override the schedule in `deploy/docker-stack.yml` to an explicit
+cron expression in the daemon's local zone (e.g. `0 0 20 * * *` = 20:00 MST
+= 03:00 UTC).
+
+**Verified live 2026-12-15** — the daemon states the fire time it computed,
+which is the authoritative answer to "when will this actually run":
+
+```
+INF Add cronjob with schedule @daily service=aqua_cortex_aqua_cortex_indexer
+DBG Cronjob scheduled next_run=2026-12-16T07:00:00Z schedule=@daily service=aqua_cortex_aqua_cortex_indexer
+DBG 3 scheduled services found through labels
+```
+
+`next_run=2026-12-16T07:00:00Z` is 07:00 UTC = midnight America/Phoenix,
+matching the daemon container's `TZ` and every historical success marker.
 
 Both stacks mount the existing `meili_master_key` Docker secret at
 `/run/secrets/meili_master_key` (the indexer reads it on startup) and
@@ -300,7 +337,12 @@ the indexer is pointed at the Traefik-fronted public hostname
 `https://llama.loc.wallacearizona.us` rather than the in-overlay VIP.
 
 The vault is bind-mounted read-only at `/vault` from the homelab NFS
-share (`/mnt/Stor1/appdata/obsidian/Obsidian Vault`).
+share (`/mnt/nfs-appdata-ironman/obsidian/Obsidian Vault` on ironman,
+`/mnt/shared-appdata/obsidian/Obsidian Vault` on thor/deadpool). The
+indexed subtree is selected by `AQUA_CORTEX_VAULT_PATHS` inside the
+container — as of 2026-10-26 that is `/vault/Homelab/30-AquaButler`
+(the vault was reorganised on ~2026-10-23; the old top-level
+`AquaButler/` directory no longer exists).
 
 > **Historical note:** on 2026-08-26 cluster-wide image pulls from
 > `registry.loc.wallacearizona.us` were briefly returning

@@ -18,15 +18,18 @@
 # passing AQUA_CORTEX_APPLICATION to the container), NOT by editing this
 # compose file.
 #
-# Networking note (verified live 2026-08-26):
+# Networking note (verified live 2026-08-26, updated 2026-12-15):
 # - docker-tools_meilisearch is on the `traefik_proxy` overlay (NOT a
 #   `docker-tools` overlay — that stack namespace has no overlay network
 #   of its own). Meili is reached via the Traefik-fronted hostname
 #   `https://meili.loc.wallacearizona.us`, which is the only stable URL
 #   regardless of where the indexer task lands.
-# - llamacpp_llama-server is on Swarm's `host` predefined network. Its
-#   port 18080 binds to the host IP directly. Cross-overlay DNS does NOT
-#   resolve it. Use the Traefik-fronted `https://llama.loc.wallacearizona.us`.
+# - llamacpp_llama-embedder is on Swarm's `host` predefined network. Its
+#   port 18081 binds to the host IP directly. Cross-overlay DNS does NOT
+#   resolve it. Use the Traefik-fronted `https://embed.loc.wallacearizona.us`.
+#   (2026-12-15, kanban t_aa2a0184: the old `llamacpp_llama-server` on
+#   port 18080 was removed in the llamacpp reclaim on 2026-12-07, and
+#   llama.loc is now a chat-only router with no --embeddings support.)
 ---
 version: "3.8"
 
@@ -46,10 +49,20 @@ services:
     # by Friday from commit that landed the dim-assertion + success-marker
     # + 3584-dim config. To roll a new version, rebuild with the same
     # Dockerfile + capture the resulting digest from `docker images --digests`,
-    # then update both `image:` AND `image_digest:` so a future force-pull
-    # re-checks the digest against the registry.
-    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:c3ebd9a956280b264eda283295c944f48d752f2bc7586e38ebfaff1864854883
-    image_digest: sha256:c3ebd9a956280b264eda283295c944f48d752f2bc7586e38ebfaff1864854883
+    # then update the `image:` reference below.
+    #
+    # 2026-12-15 (kanban t_aa2a0184): the 2026-12-15 repoint from
+    # llama.loc/3584-dim to embed.loc/1536-dim did NOT need an image
+    # rebuild — LLAMA_URL / LLAMA_MODEL / EMBED_DIM are read from the
+    # environment at runtime and win over the baked-in aqua_cortex.toml
+    # (cortex/config.py:62-80). The same digest serves both. A rebuild is
+    # only needed if cortex/ code itself changes.
+    #
+    # 2026-09-10 (kanban t_c89314ab): removed the bogus `image_digest:` key —
+    # it is NOT part of the Compose spec and `docker stack deploy` hard-fails
+    # with "Additional property image_digest is not allowed". The @sha256
+    # suffix on `image:` is already the digest pin; a second key is redundant.
+    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:d2187d4a96c3c5d9ee7aa71af66da7c365c0526f8297c7bbd3a95e58a280458f
     networks:
       - traefik_proxy
     environment:
@@ -59,20 +72,59 @@ services:
       # inside the container (cortex/embedder.py + cortex/meili.py both
       # use httpx.AsyncClient(verify=False)); switch to verify=True if
       # you ever ship a production CA into the image.
-      LLAMA_URL: "https://llama.loc.wallacearizona.us"
-      # 2026-09-10 (kanban t_29c21e9e): the llama.cpp server on the home
-      # swarm only has `qwen2.5-7b-instruct-q4_k_m.gguf` loaded and
-      # returns 3584-dim regardless of model name. Update both
-      # LLAMA_MODEL and EMBED_DIM together if Ultron swaps the loaded
-      # model. See aqua_cortex.toml for the matching defaults.
-      LLAMA_MODEL: "qwen2.5-7b-instruct-q4_k_m.gguf"
-      EMBED_DIM: "3584"
+      LLAMA_URL: "https://embed.loc.wallacearizona.us"
+      # 2026-12-15 (kanban t_aa2a0184): the embedding backend moved from
+      # llama.loc to embed.loc, and the dimension with it.
+      #
+      # llama.loc can no longer serve embeddings in any form:
+      #   1. `llamacpp_llama-server` (the 3584-dim source, port 18080) was
+      #      removed by the llamacpp reclaim on 2026-12-07 (kanban
+      #      t_5cfcfcca / t_46532e4b).
+      #   2. The 2026-12-15 router cutover put a chat-only llama.cpp
+      #      router on llama.loc, started WITHOUT `--embeddings` —
+      #      POST /v1/embeddings answers HTTP 501 "This server does not
+      #      support embeddings".
+      #
+      # The surviving embedder is `llamacpp_llama-embedder` (embed.loc,
+      # port 18081, on ironman). It serves exactly one model,
+      # Qwen2.5-1.5B-Instruct-Q4_K_M.gguf, and returns 1536-dim vectors
+      # (verified 2026-12-15: dim=1536, L2 norm 1.0).
+      #
+      # Update LLAMA_MODEL and EMBED_DIM together if Ultron swaps the
+      # loaded model on the embedder. See aqua_cortex.toml for the
+      # matching defaults. The env vars win over the TOML at runtime
+      # (cortex/config.py:62-80), so this repoint needs no image rebuild.
+      LLAMA_MODEL: "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+      EMBED_DIM: "1536"
       MEILI_URL: "https://meili.loc.wallacearizona.us"
       MEILI_INDEX: "aqua_cortex"
       MEILI_KEY_FILE: "/run/secrets/meili_master_key"
       # application is overridable here per-run; defaults to the value
       # set in aqua_cortex.toml when unset.
-      AQUA_CORTEX_VAULT_PATHS: "/vault/AquaButler"
+      #
+      # 2026-10-26 (Bryan, option b): the Obsidian vault was reorganised on
+      # ~2026-10-23 and the old top-level `AquaButler/` directory no longer
+      # exists in the LIVE vault. The AquaButler docs now live under
+      # `Homelab/30-AquaButler/`. The stale `/vault/AquaButler` path made the
+      # container exit 2 ("no vault paths resolved") and the service sat at
+      # 0/1 with no successful run since 2026-09-10.
+      #
+      # Candidates considered (Bryan's call, option b chosen):
+      #   (a) /vault/AquaButler-Server      ->  1 md  (new hardware doc only)
+      #   (b) /vault/Homelab/30-AquaButler  ->  2 md  <-- CHOSEN (canonical
+      #                                             post-consolidation area)
+      #   (c) /vault/90-Archive/AquaButler  ->  123 md (archived content)
+      #   (d) scale to 0, leave it to the Aqua Swarm deploy
+      #
+      # Verified live on the Home Swarm 2026-10-26: task reached "Complete",
+      # marker /var/lib/aqua_cortex/success_2026-10-26 written
+      # (docs=18, index_count=3250), Meilisearch index grew 3250 -> 3268.
+      #
+      # NOTE: the container-side path below is authoritative. The
+      # aqua_cortex.toml fallback uses the host-side equivalent
+      # (/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/30-AquaButler)
+      # for running the indexer directly on a host.
+      AQUA_CORTEX_VAULT_PATHS: "/vault/Homelab/30-AquaButler"
       # Success-marker dir (kanban t_29c21e9e): the indexer writes
       # `success_YYYY-MM-DD` here on a clean run. The dir is backed by
       # the bind-mount declared under volumes; a watcher can then alert
@@ -82,11 +134,17 @@ services:
       - meili_master_key
     volumes:
       # RO bind-mount of the Obsidian vault. The vault is the homelab NFS
-      # share at /mnt/Stor1/appdata/obsidian/Obsidian Vault/ on the manager
-      # node; mount it on every node where the indexer might run (cron can
-      # land on any worker).
+      # share exported from TrueNAS. The /mnt/Stor1 indirect autofs tree
+      # has not contained an `appdata` key since 2026-08-26 (verified live
+      # 2026-09-28 kanban t_b97a9b0f) — bind sources through that path
+      # produce docker ENOENT on ironman. Use the per-node direct-mount
+      # path /mnt/nfs-appdata-<node>/... that the infra-bootstrap
+      # playbook wires up via fstab; the cron placement constraint pins
+      # this service to ironman so /mnt/nfs-appdata-ironman is correct.
+      # If you ever drop the ironman placement constraint, route via a
+      # cluster-wide CSI volume or per-node label substitution.
       - type: bind
-        source: /mnt/Stor1/appdata/obsidian/Obsidian Vault
+        source: /mnt/nfs-appdata-ironman/obsidian/Obsidian Vault
         target: /vault
         read_only: true
       # Success-marker dir (kanban t_29c21e9e). Local bind-mount on
@@ -114,11 +172,41 @@ services:
         constraints:
           - node.labels.hostname == ironman
       # swarm.cronjob.* labels are picked up by the crazymax/swarm-cronjob
-      # daemon declared in deploy/cron-aqua_cortex.yml. They cause the
-      # service to scale 0 -> 1 at 03:00 UTC and back to 0 when the task
-      # exits.
+      # daemon (crazymax/swarm-cronjob in the docker-tools stack). They cause
+      # the service to scale 0 -> 1 at the scheduled time and back to 0 when
+      # the task exits.
+      #
+      # 2026-12-15 (kanban t_aa2a0184): the fire time was pinned down, and the
+      # previous comment in this block was wrong twice over.
+      #
+      # swarm-cronjob v1.16.1 recognises exactly seven labels: enable,
+      # schedule, skip-running, replicas, registry-auth, query-registry and
+      # scaledown. Its label parser is a `switch` with no default case, so ANY
+      # other label is silently ignored — verified two ways: the running
+      # daemon's own binary contains no "schedule-timezone" or ".tz" label
+      # string, and upstream internal/app/app.go has no such `case`.
+      #
+      # So BOTH `swarm.cronjob.schedule-timezone=UTC` (the old value) and
+      # `swarm.cronjob.tz=America/Phoenix` are inert decoration. The fire time
+      # is decided by the DAEMON container's own timezone: the daemon calls
+      # cron.New(cron.WithParser(...)) with no WithLocation(), so robfig/cron
+      # falls back to time.Local, which inside the daemon container is
+      # TZ=America/Phoenix.
+      #
+      # The tz label is kept for parity with the two proven siblings on this
+      # cluster (docker-tools_cleanup, docker-tools_shepherd — whose own tz
+      # labels are equally inert) and for forward-compatibility if a future
+      # daemon release adds it. It does NOT affect the fire time today.
+      #
+      # Measured, not assumed: every historical success marker on ironman is
+      # stamped 00:0x -0700 == 07:0x UTC (e.g. success_2026-12-06 at
+      # 00:05 -0700, indexed_at=2026-12-06T07:05:06+00:00). That is
+      # midnight America/Phoenix = 07:00 UTC, which is exactly what
+      # `@daily` + the daemon's TZ env produces.
+      #
+      # NOTE the old comment here claimed 03:00 UTC. That was wrong.
       labels:
         - "swarm.cronjob.enable=true"
         - "swarm.cronjob.schedule=@daily"
-        - "swarm.cronjob.schedule-timezone=UTC"
+        - "swarm.cronjob.tz=America/Phoenix"
         - "swarm.cronjob.skip-running=false"
