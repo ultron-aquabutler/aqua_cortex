@@ -144,6 +144,41 @@ for its Swarm task to complete first.
 
 ---
 
+## Edit 4 — Configuration: the 512M memory-limit drift was not closed on the live line
+
+**old_string:**
+
+```
+> **Live / source match (Home, verified 2026-12-15):** the running indexer has a 2 GiB memory limit (`MemoryBytes: 2147483648`) and 128 MiB reservation (`MemoryBytes: 134217728`). PR #5 merged to `ultron-aquabutler/aqua_cortex:master` at `3f2751577e4cae1566219af2ca27df53a3e68e58`; its `deploy/docker-stack.yml` now declares `limits.memory: 2G` and `reservations.memory: 128M`, matching the independently inspected live service spec. The former 512M compose drift warning is superseded. The separate Aqua Swarm source/deployment remains inert and is not changed by this Home-source update (see Troubleshooting #1).
+```
+
+**new_string:**
+
+```
+> **Live / source match (Home, verified 2026-12-15):** the running indexer has a 2 GiB memory limit (`MemoryBytes: 2147483648`) and 128 MiB reservation (`MemoryBytes: 134217728`). PR #5 merged to `ultron-aquabutler/aqua_cortex:master` at `3f2751577e4cae1566219af2ca27df53a3e68e58`; its `deploy/docker-stack.yml` now declares `limits.memory: 2G` and `reservations.memory: 128M`, matching the independently inspected live service spec. The former 512M compose drift warning is superseded. The separate Aqua Swarm source/deployment remains inert and is not changed by this Home-source update (see Troubleshooting #1).
+>
+> **The 512M drift was NOT fully closed on the live line (kanban `t_aa051eae`, 2026-12-15).** PR #5 fixed `master`, but the line that actually deploys — `feature/embed-loc-1536` — still carried `limits.memory: 512M`, so a redeploy from that line would have silently regressed the live limit by 4x and risked an OOM-kill mid-index. PR #7 sets `2G` on that branch too. **When redeploying, check the memory limit on the branch you are deploying from, not just on `master`** — a branch can be the live line while still carrying an older resource spec. The separate Aqua Swarm source/deployment remains inert and is not changed by this Home-source update (see Troubleshooting #1).
+```
+
+---
+
+## Edit 5 — header: record the change and its not-yet-deployed state
+
+**old_string:**
+
+```
+> **Updated**: 2026-12-15 (kanban `t_155197d1` — **Phase 2 post-index enrichment trigger implemented, code only, NOT deployed**: `cortex/post_index.py` + `post_index.py` gate the linker on a fresh, run-attributable completion signal; 22 new tests; no live state mutated. Runtime provisioning — approved observer, swarm snapshot path, index-scoped Meili key — is **TBD — Ultron**. The live index still carries **zero** `live_state` and zero non-empty `linked_*` fields)
+```
+
+**new_string:**
+
+```
+> **Updated**: 2026-12-15 (kanban `t_aa051eae` — **real-token chunk budget + fatal refusal handling, code only, NOT yet deployed**: the chunker now measures every chunk with the embedder's own tokenizer (`POST /tokenize`) and splits anything over the server's 512-token physical limit; a refused chunk aborts the run with exit 11 before any upsert, so a partial index can no longer report success. PR #7, `smoke` check SUCCESS. The live image `sha256:d2187d4a…` still carries the old estimator, so **the fix is not live until a rebuild ships**. The live branch `feature/embed-loc-1536` also still carried a `512M` memory limit, fixed to `2G` by PR #7 — see Configuration → Memory limit)
+> **Prior update**: 2026-12-15 (kanban `t_155197d1` — **Phase 2 post-index enrichment trigger implemented, code only, NOT deployed**: `cortex/post_index.py` + `post_index.py` gate the linker on a fresh, run-attributable completion signal; 22 new tests; no live state mutated. Runtime provisioning — approved observer, swarm snapshot path, index-scoped Meili key — is **TBD — Ultron**. The live index still carries **zero** `live_state` and zero non-empty `linked_*` fields)
+```
+
+---
+
 ## Verification notes (not part of the page)
 
 - Exit 11 does **not** disable the daily schedule. The daemon computes
