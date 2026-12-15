@@ -24,9 +24,8 @@
 #   of its own). Meili is reached via the Traefik-fronted hostname
 #   `https://meili.loc.wallacearizona.us`, which is the only stable URL
 #   regardless of where the indexer task lands.
-# - llamacpp_llama-server is on Swarm's `host` predefined network. Its
-#   port 18080 binds to the host IP directly. Cross-overlay DNS does NOT
-#   resolve it. Use the Traefik-fronted `https://llama.loc.wallacearizona.us`.
+# - Embeddings are routed through `https://embed.loc.wallacearizona.us`.
+#   `llama.loc` is chat-only and returns 501 for /v1/embeddings.
 ---
 version: "3.8"
 
@@ -52,8 +51,9 @@ services:
       # inside the container (cortex/embedder.py + cortex/meili.py both
       # use httpx.AsyncClient(verify=False)); switch to verify=True if
       # you ever ship a production CA into the image.
-      LLAMA_URL: "https://llama.loc.wallacearizona.us"
+      LLAMA_URL: "https://embed.loc.wallacearizona.us"
       LLAMA_MODEL: "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+      EMBED_DIM: "1536"
       MEILI_URL: "https://meili.loc.wallacearizona.us"
       MEILI_INDEX: "aqua_cortex"
       MEILI_KEY_FILE: "/run/secrets/meili_master_key"
