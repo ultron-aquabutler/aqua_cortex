@@ -78,7 +78,7 @@ services:
         condition: none
       resources:
         limits:
-          memory: 512M
+          memory: 2G
         reservations:
           memory: 128M
       placement:
