@@ -195,6 +195,80 @@ and the server treats the absent field as "don't touch".
   `docker --context aqua-swarm service ls | grep supabase_storage`)
   AND `linked_cards` populated with `t_<hex>` ids.
 
+## Phase 2 — Post-index enrichment trigger
+
+`link_live_state.py` does the join. It does **not** decide *when* to run.
+Running it against a half-written index produces garbage joins; running it
+twice for one index run re-does the work for no benefit.
+
+`post_index.py` (policy in `cortex/post_index.py`) makes that decision.
+It is **code only — not deployed**; the deployed image's entrypoint is
+still `index_obsidian.py`, and the linker is not shipped in it.
+
+### The gates
+
+Every one must pass before the linker runs. Each refusal is a distinct,
+named outcome — the trigger never guesses:
+
+| Gate | Refused outcome |
+|------|-----------------|
+| A completion signal exists | `no_completion_signal` |
+| The signal reports success | `index_not_successful` |
+| The signal is fresh (12 h) | `stale_completion_signal` |
+| A success marker exists | `no_marker` |
+| The marker is attributable to this run | `marker_not_attributable` |
+| The marker's `docs=` matches the index count | `marker_inconsistent` |
+| *(all passed)* | `enriched` / `already_enriched` |
+
+The trigger then calls the linker **once** and records the result under a
+per-run idempotency key (`sha256(task_id | started_at)`), so re-triggering
+the same run is a no-op.
+
+**Attribution.** The marker's `indexed_at` must fall inside the run's
+window (minus a 30-minute skew allowance). A marker left over from an
+earlier day is refused rather than misattributed. Embedding HTTP 200 lines
+are **not** completion evidence — they prove activity, not completion.
+
+**Failure kinds are distinct.** `index_not_successful` means the index run
+failed. `linker_failed` means the index is fine and only the enrichment
+failed — retry the enrichment alone, without re-running the indexer.
+
+### Run it
+
+```bash
+python3 post_index.py
+```
+
+Exit codes: `0` enriched (or already enriched) · `2` gate skip (not an
+error) · `1` linker failed · `3` linker inputs missing.
+
+### Env overrides (trigger-specific)
+
+| Variable | Purpose |
+|----------|---------|
+| `AQUA_CORTEX_SIGNAL_FILE` | Completion-signal JSON written by the approved constrained observer (`task_id`, `started_at`, `success`, optional `finished_at`/`exit_code`) |
+| `AQUA_CORTEX_MARKER_DIR` | Where the indexer's `success_*` markers live |
+| `AQUA_CORTEX_STATE_DIR` | Idempotency ledger directory |
+| `AQUA_CORTEX_SWARM_FILE` | **Required** read-only aqua-swarm snapshot (JSON) |
+| `AQUA_CORTEX_KANBAN_DB` | Read-only kanban SQLite snapshot |
+| `AQUA_CORTEX_REPO` | Read-only git checkout |
+| `AQUA_CORTEX_LINKER_KEY_FILE` | **Index-scoped** Meilisearch write key, separate from the indexer's master key |
+
+### Least privilege
+
+The runner holds **no Docker socket**, no broad Swarm-manager credential,
+and no raw-socket path. It reads a Swarm **snapshot file**, a kanban
+**SQLite snapshot**, a git checkout, and an **index-scoped** Meilisearch
+key, and it loads them **lazily** — a gate skip touches none of them. It
+upserts partial documents only; it never deletes or recreates the index,
+and it never touches the separate `links` index or the ChromaDB
+collection.
+
+The runtime provisioning (the approved observer, the snapshot paths, the
+index-scoped key) is an infrastructure task owned by Ultron. It is
+referenced from the wiki page and is deliberately **not** something this
+code widens privilege to obtain.
+
 ## Embedding model — honest note
 
 The home-swarm llama.cpp server runs

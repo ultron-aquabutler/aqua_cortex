@@ -1,0 +1,292 @@
+# Wiki patch for AquaButler/aqua_cortex/aqua_cortex_indexer.md
+
+**Context:** This is the wiki-update payload for kanban `t_155197d1` (Friday,
+2026-12-15) — *aqua_cortex: restore Phase 2 live-state enrichment after
+successful indexing*.
+
+The Obsidian vault is **not** mounted into the indexer container (it is
+read-only, and the indexer only reads `/vault/Homelab/30-AquaButler`), so
+this wiki edit cannot be applied from inside the indexer task. Per the
+doc-in-commit protocol, the wiki edit content is shipped as a sibling file
+in the same commit so a writer with vault-write access can apply it.
+
+**Target page:** `Homelab/10-Services/AquaButler/Services/aqua_cortex_indexer.md`
+
+**How to apply:** The edits below are exact `old_string` -> `new_string`
+pairs (one per section). Apply with `mcp__obsidian__patch_doc` (preferred)
+or with any vault writer. Each block is self-contained.
+
+---
+
+## Edit 1 — Overview: Phase 2 enrichment is implemented but not yet deployed
+
+**old_string:**
+```
+A companion **warmup gate** service (`aqua_cortex_aqua_cortex_indexer_warmup_gate`) redeclares on the Aqua Swarm to give the same retry-with-warmup guarantee there; it is not deployed on the Home Swarm, which instead relies on the cluster-wide `docker-tools_cronjob` daemon.
+```
+
+**new_string:**
+```
+A companion **warmup gate** service (`aqua_cortex_aqua_cortex_indexer_warmup_gate`) redeclares on the Aqua Swarm to give the same retry-with-warmup guarantee there; it is not deployed on the Home Swarm, which instead relies on the cluster-wide `docker-tools_cronjob` daemon.
+
+### Phase 2 — post-index live-state enrichment (implemented, NOT yet deployed)
+
+Phase 2 enrichment joins each indexed chunk with live aqua-swarm service
+state (`live_state`, `linked_services`), kanban cards (`linked_cards`), and
+git commits (`linked_commits`). **The enrichment code now exists and is
+gated, but it is not in the deployed runtime and has not enriched the live
+index.** The current 374-document index still carries **zero** `live_state`
+properties and zero non-empty `linked_*` fields (verified 2026-12-15).
+
+The gap was never the join logic — `link_live_state.py` has been tracked in
+the repo since PR #1 — it was **the absence of a safe trigger**: nothing
+decided *when* it was correct to run, and the deployed image does not
+contain the linker at all (the Dockerfile entrypoint is `index_obsidian.py`
+only). Running the linker unconditionally against a half-written index
+produces garbage joins; running it twice for one index run re-does the work
+for no benefit.
+
+`cortex/post_index.py` + `post_index.py` (kanban `t_155197d1`, PR #6) supply
+that trigger. It is **code only — nothing was deployed** and no live
+Swarm, Meilisearch, or kanban state was mutated. See
+[Operation → Post-index enrichment runner](#post-index-enrichment-runner)
+and [Troubleshooting → Issue 5](#issue-5--phase-2-enrichment-did-not-run).
+```
+
+---
+
+## Edit 2 — Architecture: the post-index trigger and its inputs
+
+**old_string:**
+```
+AQUA SWARM (Aqua1..Aqua6) — DEPLOYED BUT INERT
+```
+
+**new_string:**
+```
+POST-INDEX ENRICHMENT (NOT DEPLOYED — code only, kanban t_155197d1)
+  │
+  │  Runs only AFTER a successful index run. Trigger = post_index.py
+  │  (not in the deployed image yet).
+  │
+  ├─ completion signal  <- approved constrained observer writes
+  │                        completion_signal.json (task_id, started_at,
+  │                        success, exit_code). The runner itself has
+  │                        NO Docker socket and NO Swarm credential.
+  ├─ success marker     <- /var/lib/aqua_cortex/success_<YYYY-MM-DD>
+  │                        (must be attributable to the SAME run)
+  ├─ aqua-swarm snapshot <- read-only JSON (AQUA_CORTEX_SWARM_FILE)
+  ├─ kanban DB snapshot <- read-only SQLite (AQUA_CORTEX_KANBAN_DB)
+  ├─ git checkout        <- read-only (AQUA_CORTEX_REPO)
+  └─ Meilisearch write   <- INDEX-SCOPED key (AQUA_CORTEX_LINKER_KEY_FILE),
+                           separate from the indexer's master key.
+                           Upserts partial documents only — never deletes
+                           or recreates the index.
+
+AQUA SWARM (Aqua1..Aqua6) — DEPLOYED BUT INERT
+```
+
+---
+
+## Edit 3 — Operation: how the post-index runner is driven
+
+**old_string:**
+```
+## Operation
+
+### Private-registry pull credentials for Swarm agents
+```
+
+**new_string:**
+```
+## Operation
+
+### Post-index enrichment runner
+
+**Status: implemented, not deployed.** The runner ships in the repo but is
+**not** in the deployed image and **has never been run against the live
+index**. The provisioning contract below is owned by **Ultron**; it is
+referenced from kanban `t_155197d1` and is explicitly **not** a reason to
+widen privilege in the code task.
+
+The runner refuses to do anything unless every gate passes:
+
+| Gate | Refused outcome | Meaning |
+|------|-----------------|---------|
+| A completion signal exists | `no_completion_signal` | nothing has run yet — a skip, not an error |
+| The signal reports success | `index_not_successful` | the index run itself failed — **distinct** from a linker failure |
+| The signal is fresh | `stale_completion_signal` | we would be enriching against a stale index |
+| A success marker exists | `no_marker` | no marker for this run |
+| The marker is attributable to this run | `marker_not_attributable` | the marker predates the run, or carries no `indexed_at` to correlate it |
+| The marker's doc count matches the index | `marker_inconsistent` | the marker describes a different index state |
+| (all gates passed) | `enriched` / `already_enriched` | the linker ran once, or this run was already enriched |
+
+**Attribution rule.** The marker must be *written by the same run* that the
+completion signal describes. The current marker format carries
+`indexed_at=<ISO-8601>` but **no task identity**, so the runner correlates
+by **time window**: the marker's `indexed_at` must fall at or after the
+run's `started_at` (minus a 30-minute skew allowance) and within the
+maximum marker age (12 h default). A marker left over from an earlier day
+is therefore refused rather than misattributed.
+
+**Embedding HTTP 200 lines are never completion evidence.** They prove
+activity, not completion. The runner trusts only the completion signal's
+`success` flag, which the observer derives from the task's terminal state
+and exit code.
+
+**Idempotency.** The run key is `sha256(task_id | started_at)`, truncated
+to 32 hex chars, and a completion record is written per run under the
+state directory. Re-triggering the same run reports `already_enriched` and
+does no work; a genuinely new run proceeds. A **failed** enrichment is
+recorded as failed, not as enriched, so it stays retryable — the enrichment
+can be retried on its own **without re-running the indexer**.
+
+**Running it (once provisioned):**
+```bash
+python3 post_index.py
+```
+
+Exit codes:
+
+| exit | meaning |
+|------|---------|
+| `0` | enriched, or already enriched for this run |
+| `2` | a gate declined to enrich — **not** an error |
+| `1` | the linker itself failed; the index is fine, retry the enrichment alone |
+| `3` | the linker's inputs were missing or unreadable; the index was never touched |
+
+**Least privilege.** The runner reads a Swarm **snapshot file**, a kanban
+**SQLite snapshot**, a git checkout, and an **index-scoped** Meilisearch
+key. It has **no Docker socket mount**, no broad Swarm-manager credential,
+and no raw-socket path. It loads those inputs **lazily** — a gate skip
+touches none of them.
+
+### Private-registry pull credentials for Swarm agents
+```
+
+---
+
+## Edit 4 — Configuration: the runner's environment
+
+**old_string:**
+```
+**Placement constraints**:
+```
+
+**new_string:**
+### Post-index enrichment runner (`post_index.py`)
+
+| Variable | Value | Source |
+|----------|-------|--------|
+| `AQUA_CORTEX_SIGNAL_FILE` | `/var/lib/aqua_cortex/completion_signal.json` | Written by the **approved constrained observer**. Must contain `task_id`, `started_at` (ISO-8601), `success` (bool), and optionally `finished_at`, `exit_code` |
+| `AQUA_CORTEX_MARKER_DIR` | `/var/lib/aqua_cortex` | Shared with the indexer's `AQUA_CORTEX_MARKER_DIR` |
+| `AQUA_CORTEX_STATE_DIR` | `/var/lib/aqua_cortex/state` | Idempotency ledger — one JSON record per run key |
+| `AQUA_CORTEX_SWARM_FILE` | *(required)* | Read-only aqua-swarm service snapshot (JSON). **There is no Docker-socket fallback** — the runner refuses without it |
+| `AQUA_CORTEX_KANBAN_DB` | `~/.hermes/kanban/boards/aqua*butlers/kanban.db` | Read-only kanban SQLite snapshot |
+| `AQUA_CORTEX_REPO` | `~/AquaButler-Server` | Read-only git checkout for `linked_commits` |
+| `AQUA_CORTEX_LINKER_KEY_FILE` | *(unset → falls back to `MEILI_KEY_FILE`)* | **Index-scoped** Meilisearch write key, issued with actions limited to the `aqua_cortex` index. Must be a **separate** credential from the indexer's master key |
+
+The runner shares `cortex/config.py` with the indexer, so `MEILI_URL`,
+`MEILI_INDEX`, `MEILI_KEY_FILE`, and `EMBED_DIM` behave the same way.
+
+### Post-index enrichment trigger policy (`cortex/post_index.py`)
+
+| Knob | Default | Meaning |
+|------|---------|---------|
+| `max_signal_age` | 12 h | A completion signal older than this is refused — the indexer runs daily, so an older signal describes an index we would be enriching against stale |
+| `max_marker_age` | 12 h | A marker older than this is refused as unattributable |
+| `marker_skew` | 30 min | Tolerated skew between the marker's `indexed_at` and the run window |
+| `require_marker_count_match` | `true` | The marker's `docs=` must equal the live index count |
+
+**Placement constraints**:
+```
+
+---
+
+## Edit 5 — Troubleshooting: Issue 5 — Phase 2 enrichment did not run
+
+**old_string:**
+```
+### Issue 4 — Aqua-side docker_socket-proxy absent
+```
+
+**new_string:**
+```
+### Issue 5 — Phase 2 enrichment did not run
+
+**Symptom**: the index has documents but **no** `live_state` property and
+empty `linked_services` / `linked_cards` / `linked_commits`; or the runner
+exits non-zero.
+
+**Check the outcome first.** `post_index.py` prints a JSON result whose
+`outcome` field names the gate that refused:
+
+| outcome | exit | What it means | What to do |
+|---------|------|----------------|------------|
+| `no_completion_signal` | 2 | No observer signal file. The observer is not provisioned, or has not seen a run finish | Provision the observer (Ultron). **Not** a code bug |
+| `index_not_successful` | 2 | The index run itself failed | Fix the index run; see the exit-code map above |
+| `stale_completion_signal` | 2 | The signal is older than 12 h | Usually a stale signal file left over from a previous day |
+| `no_marker` | 2 | No `success_*` marker for the run | The index run did not complete, or its marker went missing |
+| `marker_not_attributable` | 2 | The marker predates the run, is too old, or has no `indexed_at` | **Do not** attribute an old marker to a new run. Check the marker's `indexed_at` against the run's `started_at` |
+| `marker_inconsistent` | 2 | Marker `docs=` disagrees with the live index count | The marker describes a different index state — check whether the index was rebuilt after the marker was written |
+| `configuration_failed` | 3 | A required input is missing or unreadable | Check `AQUA_CORTEX_SWARM_FILE`, `AQUA_CORTEX_KANBAN_DB`, `AQUA_CORTEX_REPO`, `AQUA_CORTEX_LINKER_KEY_FILE` |
+| `linker_failed` | 1 | The enrichment ran and failed | The index is fine — **retry the enrichment alone**, without re-running the indexer |
+| `already_enriched` | 0 | This run was already enriched | Nothing to do; this is the idempotency path |
+
+**The two failure kinds are different.** `index_not_successful` means the
+index run failed. `linker_failed` means the index is fine and only the
+enrichment failed — it is safe and correct to retry the enrichment without
+re-indexing. Do not re-run the indexer to fix a linker failure.
+
+**Absence of the linker in the deployed image is expected for now.** The
+Dockerfile entrypoint is `index_obsidian.py` only, and it does not copy
+`link_live_state.py`. Until the runner is deployed, enrichment cannot
+happen at runtime — that is the pending state, not a regression.
+
+### Issue 4 — Aqua-side docker_socket-proxy absent
+```
+
+---
+
+## Edit 6 — Dependencies: the post-index enrichment inputs
+
+**old_string:**
+```
+| Aqua1..Aqua6 | Proxmox LXC nodes | Aqua VLAN (10.0.25.0/24) | Host nodes for indexer |
+| Aqua managers | Proxmox LXC nodes | Aqua VLAN | Host nodes for warmup_gate |
+```
+
+**new_string:**
+```
+| Aqua1..Aqua6 | Proxmox LXC nodes | Aqua VLAN (10.0.25.0/24) | Host nodes for indexer |
+| Aqua managers | Proxmox LXC nodes | Aqua VLAN | Host nodes for warmup_gate |
+
+### Phase 2 post-index enrichment (not yet provisioned)
+
+| Dependency | Type | Location | Purpose | Status |
+|------------|------|----------|---------|--------|
+| Approved constrained observer | Process | *(TBD — Ultron)* | Establishes the index task's terminal state + exit code and writes `completion_signal.json`. The runner holds **no** Docker socket and **no** Swarm credential | **TBD — Ultron** |
+| aqua-swarm service snapshot | JSON file | *(TBD — path)* | `live_state` + `linked_services` source. Read-only; replaces the Docker-context path | **TBD — Ultron** |
+| kanban DB snapshot | SQLite file | `~/.hermes/kanban/boards/aqua*butlers/kanban.db` | `linked_cards` source. Read-only | exists |
+| `AquaButler-Server` checkout | git repo | `~/AquaButler-Server` | `linked_commits` source. Read-only | exists |
+| Index-scoped Meilisearch key | API key | *(TBD — issued)* | Write access limited to the `aqua_cortex` index; **separate** from the indexer's master key | **TBD — Ultron** |
+| `links` index | Meilisearch index | `meili.loc.wallacearizona.us` | A **separate** system — the enrichment must never touch it | untouched by design |
+| ChromaDB collection `17a20333-…` | ChromaDB | `chromadb.loc.wallacearizona.us` | A **separate** 1536-dim system — the enrichment must never point at it | untouched by design |
+```
+
+---
+
+## Edit 7 — See Also: link the follow-up card and the technical overview
+
+**old_string:**
+```
+- [[Homelab/10-Services/AquaButler/aqua_cortex/aqua_cortex|Aqua Cortex Technical Overview]] — embedding architecture and Phase 2 disposition
+```
+
+**new_string:**
+```
+- [[Homelab/10-Services/AquaButler/aqua_cortex/aqua_cortex|Aqua Cortex Technical Overview]] — embedding architecture and Phase 2 disposition
+- Kanban card `t_155197d1` (board:aquabutler) — *aqua_cortex: restore Phase 2 live-state enrichment after successful indexing* — implemented the gated post-index trigger/runner; **code only, not deployed**. Its runtime provisioning (approved observer, snapshot paths, index-scoped Meili key) is an **Ultron** task
+```
+
+---
