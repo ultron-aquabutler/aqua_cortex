@@ -72,12 +72,31 @@ meili_url   = "http://docker-tools_meilisearch:7700"
 meili_index = "aqua_cortex"
 meili_key_file = "/run/secrets/meili_master_key"
 
-# Chunking. 350 / 75 keeps each chunk under llama.cpp's per-request token
-# limit (verified 500-token chunks triggered 500 "input too large" errors
-# against the home llama.cpp-rpc:v0.1.9 server — the markdown overhead
-# pushes real tokens above the configured batch size of 512).
+# Chunking. The Qwen2.5-1.5B embedder has a 512-token physical batch
+# limit - measured live 2026-12-15: 512 tokens is accepted, 513 is
+# refused with HTTP 500 "input (513 tokens) is too large to process".
+#
+# Two layers enforce it:
+#   1. `cortex/chunker.py` budgets at 0.5 tokens/char (ceil) and hard-cuts
+#      at 2*chunk_tokens chars, so 350/75 caps a piece at 700 chars.
+#      The old 1-token-per-4-chars rule undercounted dense Markdown by
+#      up to 3x and silently produced chunks the server refused.
+#   2. `cortex/tokenizer.py` measures every chunk with the embedder's own
+#      /tokenize endpoint and splits anything that still does not fit.
+#      Layer 1 alone is a character-ratio heuristic; the live model
+#      ranges from 0.009 to 1.82 tokens/char depending on script.
+#
+# A chunk the embedder still refuses is now FATAL (the run aborts, no
+# success marker is written). Silently skipping it is what hid the three
+# missing chunks for days - the run exited 0 and the marker claimed
+# success while the index was short. See kanban t_aa051eae.
 chunk_tokens = 350
 chunk_overlap = 75
+
+# Verify each chunk against the embedder's own tokenizer before embedding.
+# Set false only if /tokenize is unavailable on the embedder AND the
+# character-estimate fallback is acceptable.
+exact_token_budget = true
 
 # Embedding throughput. Default to 1 because the home-swarm llama.cpp RPC
 # backend (llama.cpp-rpc:v0.1.9) crashes on certain large batched inputs

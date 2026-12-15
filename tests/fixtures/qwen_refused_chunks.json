@@ -1,0 +1,82 @@
+[
+ {
+  "chunk_id": "Supabase/Analytics.md[5]",
+  "char_count": 1361,
+  "old_estimate": 340,
+  "measured_qwen_tokens": 535,
+  "text": "scheduling:\n\n```\n996023c560cd  Exit=0  11:27:30.253 -> 11:27:30.516\n358574e36824  Exit=0  11:27:35.945 -> 11:27:36.168\n823d6ca7f854  Exit=0  11:27:47.346 -> 11:27:47.585\n880cb1ea654d  Exit=0  11:27:53.039 -> 11:27:53.278\n```\n\n**2026-11-17 \u2014 the entrypoint was repaired; the service was scaled to 0.**\n\nAs part of the D3 placement remediation (`t_514d751c`, Ultron) all\n`supabase_*` services were moved to `node.role == manager` \u2014 the Aqua LXC\nworkers cannot program IPVS VIPs, so any service landing on them has an\nunusable VIP. `supabase_analytics` and `supabase_studio` were left at **0/1**\nas debris of that work:\n\n> `supabase_analytics` and `supabase_studio` show `0/1` (no running task).\n\nThe live entrypoint was restored at the same time and now carries a valid\n`POSTGRES_BACKEND_URL` (verified 2026-11-18):\n\n```bash\n$ ssh aqua5mgr 'docker service inspect supabase_analytics \\\n    --format \"{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}\"'\nPOSTGRES_BACKEND_SCHEMA=_analytics\n```\n\n(The live `Command` is the `/bin/sh -c` form again, and the secret mounts are\ncorrect: `File.Name: supabase_postgres_password` \u2192\n`SecretName: supabase_postgres_password_v6`.)\n\n**Current state (2026-11-18).** The service is still at 0/1 with every replica\n`Shutdown / Complete`. Live recovery to 1/1 is owned by **`t_68273ddd`**\n(Ultron) \u2014 infra-lane work.",
+  "derived_chunks": [
+   {
+    "char_count": 692,
+    "estimate": 346,
+    "real_qwen_tokens": 335
+   },
+   {
+    "char_count": 638,
+    "estimate": 319,
+    "real_qwen_tokens": 186
+   },
+   {
+    "char_count": 331,
+    "estimate": 166,
+    "real_qwen_tokens": 111
+   }
+  ],
+  "derived_max_real_tokens": 335
+ },
+ {
+  "chunk_id": "Supabase/Analytics.md[41]",
+  "char_count": 1400,
+  "old_estimate": 350,
+  "measured_qwen_tokens": 515,
+  "text": "- [[Supabase/Realtime|Supabase Realtime]] \u2014 sibling service, same stack\n- [[Supabase/imgproxy|Supabase Imgproxy]] \u2014 sibling service, same stack\n- [[../../10-Services/AquaButler/Supabase/Supabase|Supabase Main Page]] \u2014 Stack overview\n- [[Services|Supabase Services]] \u2014 All 10 services with healthcheck specs\n- [[Supabase/Kong-Config|Kong Config]] \u2014 Kong routes including `/analytics/`\n- [[../../10-Services/AquaButler/Patroni/Patroni|Patroni PostgreSQL]] \u2014 Database backend\n- [[../../10-Services/AquaButler/Aqua_Swarm/Aqua_Swarm|Aqua Swarm]] \u2014 Cluster hosting this service\n- Kanban [t_9cdd5d90](https://nousresearch.kanban.nz/t_9cdd5d90) \u2014 Healthcheck fix (wget \u2192 curl)\n- Kanban [t_dc59541a](https://nousresearch.kanban.nz/t_dc59541a) \u2014 Compose reconciliation (PR #31)\n- Kanban [t_be917281](https://nousresearch.kanban.nz/t_be917281) \u2014 **SharedRepo `POSTGRES_BACKEND_URL` fix (2026-11-18)**\n- Kanban [t_68273ddd](https://nousresearch.kanban.nz/t_68273ddd) \u2014 Live recovery to 1/1 (Ultron, infra-lane)\n- Kanban [t_514d751c](https://nousresearch.kanban.nz/t_514d751c) \u2014 Swarm VIP datapath (D3 placement remediation)\n- [Commit `77743ab`](https://github.com/ultron-aquabutler/AquaButler-Server/commit/77743ab) \u2014 Compose reconciliation\n- [Commit `867e868`](https://github.com/WallaceArizona/AquaButler-Server/commit/867e868) \u2014 Healthcheck fix commit\n- Repo doc: `docs/wiki/2026-11-18-supabase-analytics-shar",
+  "derived_chunks": [
+   {
+    "char_count": 700,
+    "estimate": 350,
+    "real_qwen_tokens": 230
+   },
+   {
+    "char_count": 700,
+    "estimate": 350,
+    "real_qwen_tokens": 292
+   },
+   {
+    "char_count": 300,
+    "estimate": 150,
+    "real_qwen_tokens": 114
+   }
+  ],
+  "derived_max_real_tokens": 292
+ },
+ {
+  "chunk_id": "Supabase/imgproxy.md[38]",
+  "char_count": 1470,
+  "old_estimate": 367,
+  "measured_qwen_tokens": 516,
+  "text": "e/Services#10. Meta (Postgres Meta)|Postgres Meta]]: `curl` \u2192 `node -e 'http.get(...)'`\n- [[Supabase/Services#5. Storage (Storage API)|Storage API]]: `curl` \u2192 `node -e 'http.get(...)'`\n- [[Supabase/Services#2. Studio (Admin Dashboard)|Studio]]: `curl` \u2192 `node -e 'http.get(...)'` + `HOSTNAME=0.0.0.0`\n\n> **Correction (2026-11-11).** An earlier version of this list also claimed that\n> `dd72d14` changed Logflare `curl` \u2192 `wget -q -O-` and Realtime `curl` \u2192 `wget`.\n> Both of those were **regressions**, not fixes:\n>\n> - **Logflare** \u2014 `supabase/logflare:1.36.1` ships `curl` and has **no** `wget`\n>   and no busybox (verified 2026-11-11 by exporting the image filesystem).\n>   The `wget` probe exited 127 (`wget: not found`) every time. The live service\n>   was corrected back to `curl` by t_9cdd5d90 (`867e868`); the **repo compose\n>   was never corrected with it** and was fixed on 2026-11-11 in\n>   [[Supabase/Analytics|the Analytics page]] / PR #32.\n> - **Realtime** \u2014 `supabase/realtime:v2.138.3` ships `curl` and has **no**\n>   `wget` either (verified 2026-11-11 inside the running container). The\n>   `wget` probe was the cause of the ~2-minute crash loop; it was corrected by\n>   `5b1228f1` (2026-09-18). See [[Supabase/Realtime|the Realtime page]].\n>\n> The rule these cases share: **verify which binary the image actually has\n> before choosing the probe** \u2014 `docker export <container> | tar -tv | grep\n> \"bin/(curl|wget)$\"` answers it without starting anything.",
+  "derived_chunks": [
+   {
+    "char_count": 300,
+    "estimate": 150,
+    "real_qwen_tokens": 110
+   },
+   {
+    "char_count": 700,
+    "estimate": 350,
+    "real_qwen_tokens": 259
+   },
+   {
+    "char_count": 618,
+    "estimate": 309,
+    "real_qwen_tokens": 212
+   },
+   {
+    "char_count": 68,
+    "estimate": 34,
+    "real_qwen_tokens": 19
+   }
+  ],
+  "derived_max_real_tokens": 259
+ }
+]

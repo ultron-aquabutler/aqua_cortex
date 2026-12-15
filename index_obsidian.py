@@ -29,11 +29,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from cortex import __version__
-from cortex.chunker import chunk_markdown
+from cortex.chunker import PHYSICAL_BATCH_LIMIT, chunk_markdown, enforce_token_budget
 from cortex.config import IndexerConfig
 from cortex.embedder import Embedder, EmbeddingDimMismatch
 from cortex.meili import MeiliClient, load_api_key
 from cortex.schema import CortexDocument, make_chunk_id
+from cortex.tokenizer import ExactTokenizer, TokenizerUnavailable
 from cortex.wiki_links import parse_wikilinks, resolve_services
 
 
@@ -103,6 +104,45 @@ def _doc_title_for(path: Path) -> str:
     return path.stem
 
 
+def _exact_token_counter(tokenizer: ExactTokenizer):
+    """Return a token-count callable backed by the embedder's tokenizer.
+
+    If the tokenizer cannot be reached, fall back to the conservative
+    character estimator so the run still proceeds. The fallback is safe
+    because it is the estimator that has been measured against the whole
+    in-scope corpus, and because any chunk the embedder STILL refuses is
+    now fatal rather than silently skipped.
+
+    The degradation is logged loudly, once, so a run that quietly lost its
+    exact-token safety net is visible in the logs.
+    """
+    state = {"degraded": False}
+
+    def count(text: str) -> int:
+        if state["degraded"]:
+            from cortex.chunker import estimate_tokens
+
+            return estimate_tokens(text)
+        try:
+            return tokenizer.count(text)
+        except TokenizerUnavailable as exc:
+            if not state["degraded"]:
+                state["degraded"] = True
+                log.error(
+                    "exact tokenizer unavailable (%s); falling back to the "
+                    "conservative character estimate for the remaining chunks. "
+                    "The estimate is measured against the whole in-scope "
+                    "corpus, and any chunk the embedder still refuses aborts "
+                    "the run.",
+                    exc,
+                )
+            from cortex.chunker import estimate_tokens
+
+            return estimate_tokens(text)
+
+    return count
+
+
 def run(cfg: IndexerConfig) -> int:
     roots = _resolve_vault_paths(cfg)
     if not roots:
@@ -136,8 +176,26 @@ def run(cfg: IndexerConfig) -> int:
         batch_size=cfg.embed_batch_size,
     )
 
+    # The embedder's own tokenizer, used to make the server's 512-token
+    # physical limit authoritative rather than estimated. See
+    # cortex/tokenizer.py for why /tokenize is the right oracle.
+    tokenizer = ExactTokenizer(base_url=cfg.llama_url)
+    if cfg.exact_token_budget:
+        exact_counts = _exact_token_counter(tokenizer)
+    else:
+        log.warning(
+            "exact token verification is DISABLED (exact_token_budget=false); "
+            "chunk sizing relies on the character estimate alone"
+        )
+
+        def exact_counts(text: str) -> int:
+            from cortex.chunker import estimate_tokens
+
+            return estimate_tokens(text)
+
     docs: list[dict] = []
     chunks_total = 0
+    refused: list[tuple[str, int, int]] = []
     started = time.monotonic()
 
     for root, path in files:
@@ -157,6 +215,12 @@ def run(cfg: IndexerConfig) -> int:
         if not chunks:
             continue
 
+        # Second budget layer: measure each chunk with the embedder's own
+        # tokenizer and split anything that does not fit the server's real
+        # physical limit. The character-ratio estimate in chunk_markdown is
+        # a heuristic; this is the authoritative check.
+        chunks = enforce_token_budget(chunks, exact_counts)
+
         # Build vector batch.
         vectors = embedder.embed([c.text for c in chunks])
         if len(vectors) != len(chunks):
@@ -170,13 +234,28 @@ def run(cfg: IndexerConfig) -> int:
 
         for chunk, vec in zip(chunks, vectors):
             if vec is None:
-                # Upstream refused this chunk after retries. Skip it so one
-                # bad input doesn't kill the run.
-                log.warning(
-                    "skipping chunk %s[%d] — embedder refused",
+                # The upstream refused this chunk after retries.
+                #
+                # 2026-12-15 (kanban t_aa051eae): this used to log a
+                # WARNING and `continue`, which is what made the bug
+                # invisible - the run exited 0, wrote a success marker,
+                # and the marker recorded 374 documents while 3 chunks
+                # were silently missing from the index. A refused chunk
+                # means the content budget was wrong, which is a defect
+                # in the chunker, not a skippable document. Fail the run
+                # so the run is visibly incomplete instead of quietly
+                # short.
+                log.error(
+                    "embedder refused chunk %s[%d] (%d chars) - the content "
+                    "budget exceeded the server's %d-token physical limit. "
+                    "This is a chunker defect, not a skippable document; "
+                    "aborting so the index is not silently incomplete.",
                     rel,
                     chunk.chunk_index,
+                    len(chunk.text),
+                    PHYSICAL_BATCH_LIMIT,
                 )
+                refused.append((str(rel), chunk.chunk_index, len(chunk.text)))
                 continue
             wikilinks = parse_wikilinks(chunk.text)
             services = resolve_services(wikilinks, root)
@@ -201,6 +280,19 @@ def run(cfg: IndexerConfig) -> int:
         log.debug("indexed %s -> %d chunks", rel, len(chunks))
 
     log.info("generated %d chunks across %d files", chunks_total, len(files))
+
+    if refused:
+        # Abort BEFORE writing anything. A partial index that reports
+        # success is what hid this bug for days (kanban t_aa051eae): the
+        # marker recorded "docs=374" and the operator had no reason to
+        # believe three chunks were missing. Failing loudly here means the
+        # run is visibly incomplete and the marker is never written.
+        log.error(
+            "INDEXER_ABORT: %d chunk(s) were refused by the embedder: %s",
+            len(refused),
+            ", ".join(f"{p}[{i}] ({c} chars)" for p, i, c in refused[:10]),
+        )
+        return 11
 
     if not docs:
         log.error("no documents produced")

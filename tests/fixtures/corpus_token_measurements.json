@@ -1,0 +1,3612 @@
+{
+ "_comment": "Measured against the live Qwen2.5-1.5B embedder on 2026-12-15 via POST https://embed.loc.wallacearizona.us/tokenize (the same tokenizer that produced the HTTP 500 'input (N tokens) is too large' refusals). 'estimate' is cortex.chunker.estimate_tokens output for that chunk; 'real_tokens' is the measured count. The live corpus is 98.1% ASCII; see the wiki page for the non-ASCII density caveat.",
+ "measured_at": "2026-12-15",
+ "embedder": "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+ "physical_batch_limit": 512,
+ "chunk_tokens": 350,
+ "chunk_overlap": 75,
+ "chunk_count": 514,
+ "max_real_tokens": 320,
+ "max_estimate": 415,
+ "chunks_over_limit": 0,
+ "chunks": [
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 0,
+   "char_count": 136,
+   "estimate": 68,
+   "real_tokens": 29
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 1,
+   "char_count": 213,
+   "estimate": 107,
+   "real_tokens": 64
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 2,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 216
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 3,
+   "char_count": 476,
+   "estimate": 238,
+   "real_tokens": 145
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 4,
+   "char_count": 199,
+   "estimate": 100,
+   "real_tokens": 52
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 5,
+   "char_count": 522,
+   "estimate": 261,
+   "real_tokens": 172
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 6,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 258
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 7,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 240
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 8,
+   "char_count": 363,
+   "estimate": 182,
+   "real_tokens": 110
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 9,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 171
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 10,
+   "char_count": 292,
+   "estimate": 146,
+   "real_tokens": 75
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 11,
+   "char_count": 310,
+   "estimate": 155,
+   "real_tokens": 97
+  },
+  {
+   "doc": "Branding/Brand_Assets_2026-10-18.md",
+   "chunk_index": 12,
+   "char_count": 627,
+   "estimate": 314,
+   "real_tokens": 190
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 0,
+   "char_count": 432,
+   "estimate": 216,
+   "real_tokens": 157
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 1,
+   "char_count": 555,
+   "estimate": 278,
+   "real_tokens": 140
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 2,
+   "char_count": 695,
+   "estimate": 348,
+   "real_tokens": 172
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 3,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 145
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 4,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 148
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 5,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 117
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 6,
+   "char_count": 224,
+   "estimate": 112,
+   "real_tokens": 40
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 7,
+   "char_count": 241,
+   "estimate": 121,
+   "real_tokens": 63
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 8,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 189
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 9,
+   "char_count": 296,
+   "estimate": 148,
+   "real_tokens": 90
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 10,
+   "char_count": 271,
+   "estimate": 136,
+   "real_tokens": 58
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 11,
+   "char_count": 214,
+   "estimate": 107,
+   "real_tokens": 60
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 12,
+   "char_count": 689,
+   "estimate": 345,
+   "real_tokens": 159
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 13,
+   "char_count": 554,
+   "estimate": 277,
+   "real_tokens": 185
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 14,
+   "char_count": 608,
+   "estimate": 304,
+   "real_tokens": 159
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 15,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 216
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 16,
+   "char_count": 268,
+   "estimate": 134,
+   "real_tokens": 64
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 17,
+   "char_count": 170,
+   "estimate": 85,
+   "real_tokens": 32
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 18,
+   "char_count": 333,
+   "estimate": 167,
+   "real_tokens": 77
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 19,
+   "char_count": 442,
+   "estimate": 221,
+   "real_tokens": 119
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 20,
+   "char_count": 177,
+   "estimate": 89,
+   "real_tokens": 54
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 21,
+   "char_count": 306,
+   "estimate": 153,
+   "real_tokens": 75
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 22,
+   "char_count": 427,
+   "estimate": 214,
+   "real_tokens": 104
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 23,
+   "char_count": 639,
+   "estimate": 320,
+   "real_tokens": 144
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 24,
+   "char_count": 331,
+   "estimate": 166,
+   "real_tokens": 93
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 25,
+   "char_count": 427,
+   "estimate": 214,
+   "real_tokens": 127
+  },
+  {
+   "doc": "Customer%20Portal%20API/Auth-Tier-Model.md",
+   "chunk_index": 26,
+   "char_count": 512,
+   "estimate": 256,
+   "real_tokens": 179
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 0,
+   "char_count": 452,
+   "estimate": 226,
+   "real_tokens": 160
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 1,
+   "char_count": 451,
+   "estimate": 226,
+   "real_tokens": 206
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 2,
+   "char_count": 634,
+   "estimate": 317,
+   "real_tokens": 257
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 3,
+   "char_count": 383,
+   "estimate": 192,
+   "real_tokens": 149
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 4,
+   "char_count": 524,
+   "estimate": 262,
+   "real_tokens": 213
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 5,
+   "char_count": 501,
+   "estimate": 251,
+   "real_tokens": 215
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 6,
+   "char_count": 521,
+   "estimate": 261,
+   "real_tokens": 168
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 7,
+   "char_count": 386,
+   "estimate": 193,
+   "real_tokens": 117
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 8,
+   "char_count": 419,
+   "estimate": 210,
+   "real_tokens": 138
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 9,
+   "char_count": 697,
+   "estimate": 349,
+   "real_tokens": 309
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 10,
+   "char_count": 312,
+   "estimate": 156,
+   "real_tokens": 90
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 11,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 221
+  },
+  {
+   "doc": "Networking/Inter-VLAN-Routing.md",
+   "chunk_index": 12,
+   "char_count": 250,
+   "estimate": 125,
+   "real_tokens": 97
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 0,
+   "char_count": 337,
+   "estimate": 169,
+   "real_tokens": 128
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 1,
+   "char_count": 633,
+   "estimate": 317,
+   "real_tokens": 153
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 2,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 172
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 3,
+   "char_count": 153,
+   "estimate": 77,
+   "real_tokens": 27
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 4,
+   "char_count": 658,
+   "estimate": 329,
+   "real_tokens": 184
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 5,
+   "char_count": 468,
+   "estimate": 234,
+   "real_tokens": 111
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 6,
+   "char_count": 688,
+   "estimate": 344,
+   "real_tokens": 191
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 7,
+   "char_count": 446,
+   "estimate": 223,
+   "real_tokens": 101
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 8,
+   "char_count": 616,
+   "estimate": 308,
+   "real_tokens": 178
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 9,
+   "char_count": 483,
+   "estimate": 242,
+   "real_tokens": 115
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 10,
+   "char_count": 308,
+   "estimate": 154,
+   "real_tokens": 96
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 11,
+   "char_count": 436,
+   "estimate": 218,
+   "real_tokens": 111
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 12,
+   "char_count": 213,
+   "estimate": 107,
+   "real_tokens": 53
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 13,
+   "char_count": 110,
+   "estimate": 55,
+   "real_tokens": 30
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 14,
+   "char_count": 573,
+   "estimate": 287,
+   "real_tokens": 164
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 15,
+   "char_count": 548,
+   "estimate": 274,
+   "real_tokens": 146
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 16,
+   "char_count": 443,
+   "estimate": 222,
+   "real_tokens": 122
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 17,
+   "char_count": 333,
+   "estimate": 167,
+   "real_tokens": 86
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 18,
+   "char_count": 383,
+   "estimate": 192,
+   "real_tokens": 93
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 19,
+   "char_count": 228,
+   "estimate": 114,
+   "real_tokens": 60
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 20,
+   "char_count": 179,
+   "estimate": 90,
+   "real_tokens": 45
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 21,
+   "char_count": 157,
+   "estimate": 79,
+   "real_tokens": 35
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 22,
+   "char_count": 519,
+   "estimate": 260,
+   "real_tokens": 151
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 23,
+   "char_count": 575,
+   "estimate": 288,
+   "real_tokens": 143
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 24,
+   "char_count": 414,
+   "estimate": 207,
+   "real_tokens": 104
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 25,
+   "char_count": 639,
+   "estimate": 320,
+   "real_tokens": 194
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 26,
+   "char_count": 510,
+   "estimate": 255,
+   "real_tokens": 129
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 27,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 186
+  },
+  {
+   "doc": "OpenBalena%20Fleet/AquaButler-MDNS-Advertiser.md",
+   "chunk_index": 28,
+   "char_count": 285,
+   "estimate": 143,
+   "real_tokens": 76
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 0,
+   "char_count": 357,
+   "estimate": 179,
+   "real_tokens": 93
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 1,
+   "char_count": 72,
+   "estimate": 36,
+   "real_tokens": 13
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 2,
+   "char_count": 403,
+   "estimate": 202,
+   "real_tokens": 141
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 3,
+   "char_count": 677,
+   "estimate": 339,
+   "real_tokens": 210
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 4,
+   "char_count": 406,
+   "estimate": 203,
+   "real_tokens": 134
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 5,
+   "char_count": 409,
+   "estimate": 205,
+   "real_tokens": 139
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 6,
+   "char_count": 402,
+   "estimate": 201,
+   "real_tokens": 138
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 7,
+   "char_count": 278,
+   "estimate": 139,
+   "real_tokens": 90
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 8,
+   "char_count": 365,
+   "estimate": 183,
+   "real_tokens": 102
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 9,
+   "char_count": 261,
+   "estimate": 131,
+   "real_tokens": 79
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 10,
+   "char_count": 496,
+   "estimate": 248,
+   "real_tokens": 142
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 11,
+   "char_count": 516,
+   "estimate": 258,
+   "real_tokens": 188
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 12,
+   "char_count": 164,
+   "estimate": 82,
+   "real_tokens": 35
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 13,
+   "char_count": 254,
+   "estimate": 127,
+   "real_tokens": 77
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 14,
+   "char_count": 561,
+   "estimate": 281,
+   "real_tokens": 190
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 15,
+   "char_count": 276,
+   "estimate": 138,
+   "real_tokens": 67
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 16,
+   "char_count": 384,
+   "estimate": 192,
+   "real_tokens": 113
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 17,
+   "char_count": 438,
+   "estimate": 219,
+   "real_tokens": 167
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 18,
+   "char_count": 228,
+   "estimate": 114,
+   "real_tokens": 60
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 19,
+   "char_count": 280,
+   "estimate": 140,
+   "real_tokens": 61
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 20,
+   "char_count": 496,
+   "estimate": 248,
+   "real_tokens": 150
+  },
+  {
+   "doc": "OpenBalena%20Fleet/Compose-Services.md",
+   "chunk_index": 21,
+   "char_count": 485,
+   "estimate": 243,
+   "real_tokens": 149
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 0,
+   "char_count": 273,
+   "estimate": 137,
+   "real_tokens": 100
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 1,
+   "char_count": 587,
+   "estimate": 294,
+   "real_tokens": 116
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 2,
+   "char_count": 415,
+   "estimate": 208,
+   "real_tokens": 91
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 3,
+   "char_count": 430,
+   "estimate": 215,
+   "real_tokens": 104
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 4,
+   "char_count": 773,
+   "estimate": 387,
+   "real_tokens": 207
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 5,
+   "char_count": 400,
+   "estimate": 200,
+   "real_tokens": 110
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 6,
+   "char_count": 580,
+   "estimate": 290,
+   "real_tokens": 138
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 7,
+   "char_count": 236,
+   "estimate": 118,
+   "real_tokens": 53
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 8,
+   "char_count": 72,
+   "estimate": 36,
+   "real_tokens": 15
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 9,
+   "char_count": 302,
+   "estimate": 151,
+   "real_tokens": 82
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 10,
+   "char_count": 302,
+   "estimate": 151,
+   "real_tokens": 72
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 11,
+   "char_count": 280,
+   "estimate": 140,
+   "real_tokens": 83
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 12,
+   "char_count": 180,
+   "estimate": 90,
+   "real_tokens": 46
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 13,
+   "char_count": 90,
+   "estimate": 45,
+   "real_tokens": 21
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 14,
+   "char_count": 104,
+   "estimate": 52,
+   "real_tokens": 22
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 15,
+   "char_count": 729,
+   "estimate": 365,
+   "real_tokens": 191
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 16,
+   "char_count": 293,
+   "estimate": 147,
+   "real_tokens": 73
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 17,
+   "char_count": 439,
+   "estimate": 220,
+   "real_tokens": 94
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 18,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 240
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 19,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 246
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 20,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 261
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 21,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 228
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 22,
+   "char_count": 235,
+   "estimate": 118,
+   "real_tokens": 78
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 23,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 24,
+   "char_count": 391,
+   "estimate": 196,
+   "real_tokens": 96
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 25,
+   "char_count": 488,
+   "estimate": 244,
+   "real_tokens": 136
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 26,
+   "char_count": 559,
+   "estimate": 280,
+   "real_tokens": 154
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 27,
+   "char_count": 119,
+   "estimate": 60,
+   "real_tokens": 33
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 28,
+   "char_count": 36,
+   "estimate": 18,
+   "real_tokens": 12
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 29,
+   "char_count": 19,
+   "estimate": 10,
+   "real_tokens": 5
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 30,
+   "char_count": 58,
+   "estimate": 29,
+   "real_tokens": 13
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 31,
+   "char_count": 100,
+   "estimate": 50,
+   "real_tokens": 27
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 32,
+   "char_count": 607,
+   "estimate": 304,
+   "real_tokens": 191
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 33,
+   "char_count": 270,
+   "estimate": 135,
+   "real_tokens": 78
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 34,
+   "char_count": 607,
+   "estimate": 304,
+   "real_tokens": 145
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 35,
+   "char_count": 411,
+   "estimate": 206,
+   "real_tokens": 97
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 36,
+   "char_count": 174,
+   "estimate": 87,
+   "real_tokens": 35
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 37,
+   "char_count": 237,
+   "estimate": 119,
+   "real_tokens": 58
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 38,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 191
+  },
+  {
+   "doc": "Pool%20Controller/AqualinkD%20Theme.md",
+   "chunk_index": 39,
+   "char_count": 164,
+   "estimate": 82,
+   "real_tokens": 47
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 0,
+   "char_count": 547,
+   "estimate": 274,
+   "real_tokens": 178
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 1,
+   "char_count": 398,
+   "estimate": 199,
+   "real_tokens": 90
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 2,
+   "char_count": 581,
+   "estimate": 291,
+   "real_tokens": 146
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 3,
+   "char_count": 391,
+   "estimate": 196,
+   "real_tokens": 87
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 4,
+   "char_count": 620,
+   "estimate": 310,
+   "real_tokens": 134
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 5,
+   "char_count": 265,
+   "estimate": 133,
+   "real_tokens": 59
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 6,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 194
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 7,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 275
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 8,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 220
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 9,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 238
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 10,
+   "char_count": 660,
+   "estimate": 330,
+   "real_tokens": 141
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 11,
+   "char_count": 110,
+   "estimate": 55,
+   "real_tokens": 25
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 12,
+   "char_count": 685,
+   "estimate": 343,
+   "real_tokens": 162
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 13,
+   "char_count": 535,
+   "estimate": 268,
+   "real_tokens": 120
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 14,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 15,
+   "char_count": 131,
+   "estimate": 66,
+   "real_tokens": 37
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 16,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 17,
+   "char_count": 22,
+   "estimate": 11,
+   "real_tokens": 6
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 18,
+   "char_count": 257,
+   "estimate": 129,
+   "real_tokens": 56
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 19,
+   "char_count": 576,
+   "estimate": 288,
+   "real_tokens": 147
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 20,
+   "char_count": 514,
+   "estimate": 257,
+   "real_tokens": 155
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 21,
+   "char_count": 176,
+   "estimate": 88,
+   "real_tokens": 47
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 22,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 170
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 23,
+   "char_count": 573,
+   "estimate": 287,
+   "real_tokens": 145
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 24,
+   "char_count": 23,
+   "estimate": 12,
+   "real_tokens": 8
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 25,
+   "char_count": 564,
+   "estimate": 282,
+   "real_tokens": 152
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 26,
+   "char_count": 594,
+   "estimate": 297,
+   "real_tokens": 180
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 27,
+   "char_count": 582,
+   "estimate": 291,
+   "real_tokens": 158
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 28,
+   "char_count": 694,
+   "estimate": 347,
+   "real_tokens": 173
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 29,
+   "char_count": 631,
+   "estimate": 316,
+   "real_tokens": 152
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 30,
+   "char_count": 352,
+   "estimate": 176,
+   "real_tokens": 86
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 31,
+   "char_count": 107,
+   "estimate": 54,
+   "real_tokens": 29
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 32,
+   "char_count": 32,
+   "estimate": 16,
+   "real_tokens": 10
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 33,
+   "char_count": 277,
+   "estimate": 139,
+   "real_tokens": 83
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 34,
+   "char_count": 423,
+   "estimate": 212,
+   "real_tokens": 94
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 35,
+   "char_count": 46,
+   "estimate": 23,
+   "real_tokens": 12
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 36,
+   "char_count": 195,
+   "estimate": 98,
+   "real_tokens": 43
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 37,
+   "char_count": 322,
+   "estimate": 161,
+   "real_tokens": 80
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 38,
+   "char_count": 319,
+   "estimate": 160,
+   "real_tokens": 82
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 39,
+   "char_count": 27,
+   "estimate": 14,
+   "real_tokens": 18
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 40,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 41,
+   "char_count": 584,
+   "estimate": 292,
+   "real_tokens": 135
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 42,
+   "char_count": 431,
+   "estimate": 216,
+   "real_tokens": 103
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 43,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 172
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 44,
+   "char_count": 377,
+   "estimate": 189,
+   "real_tokens": 106
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 45,
+   "char_count": 568,
+   "estimate": 284,
+   "real_tokens": 157
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 46,
+   "char_count": 448,
+   "estimate": 224,
+   "real_tokens": 110
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 47,
+   "char_count": 543,
+   "estimate": 272,
+   "real_tokens": 164
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 48,
+   "char_count": 554,
+   "estimate": 277,
+   "real_tokens": 129
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 49,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 211
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 50,
+   "char_count": 399,
+   "estimate": 200,
+   "real_tokens": 123
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 51,
+   "char_count": 96,
+   "estimate": 48,
+   "real_tokens": 33
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 52,
+   "char_count": 356,
+   "estimate": 178,
+   "real_tokens": 101
+  },
+  {
+   "doc": "Pool%20Controller/Simulator%20Harness.md",
+   "chunk_index": 53,
+   "char_count": 422,
+   "estimate": 211,
+   "real_tokens": 121
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 0,
+   "char_count": 161,
+   "estimate": 81,
+   "real_tokens": 50
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 1,
+   "char_count": 141,
+   "estimate": 71,
+   "real_tokens": 27
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 2,
+   "char_count": 212,
+   "estimate": 106,
+   "real_tokens": 46
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 3,
+   "char_count": 589,
+   "estimate": 295,
+   "real_tokens": 188
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 4,
+   "char_count": 612,
+   "estimate": 306,
+   "real_tokens": 173
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 5,
+   "char_count": 329,
+   "estimate": 165,
+   "real_tokens": 87
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 6,
+   "char_count": 483,
+   "estimate": 242,
+   "real_tokens": 155
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 7,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 164
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 8,
+   "char_count": 225,
+   "estimate": 113,
+   "real_tokens": 58
+  },
+  {
+   "doc": "PoolController/Balena%20Workstream.md",
+   "chunk_index": 9,
+   "char_count": 418,
+   "estimate": 209,
+   "real_tokens": 124
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 0,
+   "char_count": 161,
+   "estimate": 81,
+   "real_tokens": 50
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 1,
+   "char_count": 211,
+   "estimate": 106,
+   "real_tokens": 44
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 2,
+   "char_count": 290,
+   "estimate": 145,
+   "real_tokens": 67
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 3,
+   "char_count": 555,
+   "estimate": 278,
+   "real_tokens": 140
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 4,
+   "char_count": 632,
+   "estimate": 316,
+   "real_tokens": 147
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 5,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 164
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 6,
+   "char_count": 234,
+   "estimate": 117,
+   "real_tokens": 51
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 7,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 156
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 8,
+   "char_count": 311,
+   "estimate": 156,
+   "real_tokens": 78
+  },
+  {
+   "doc": "PoolController/MQTT%20Workstream.md",
+   "chunk_index": 9,
+   "char_count": 489,
+   "estimate": 245,
+   "real_tokens": 143
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 0,
+   "char_count": 161,
+   "estimate": 81,
+   "real_tokens": 50
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 1,
+   "char_count": 201,
+   "estimate": 101,
+   "real_tokens": 40
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 2,
+   "char_count": 486,
+   "estimate": 243,
+   "real_tokens": 124
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 3,
+   "char_count": 138,
+   "estimate": 69,
+   "real_tokens": 43
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 4,
+   "char_count": 28,
+   "estimate": 14,
+   "real_tokens": 7
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 5,
+   "char_count": 100,
+   "estimate": 50,
+   "real_tokens": 25
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 6,
+   "char_count": 443,
+   "estimate": 222,
+   "real_tokens": 146
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 7,
+   "char_count": 652,
+   "estimate": 326,
+   "real_tokens": 149
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 8,
+   "char_count": 274,
+   "estimate": 137,
+   "real_tokens": 63
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 9,
+   "char_count": 311,
+   "estimate": 156,
+   "real_tokens": 63
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 10,
+   "char_count": 325,
+   "estimate": 163,
+   "real_tokens": 71
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 11,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 163
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 12,
+   "char_count": 242,
+   "estimate": 121,
+   "real_tokens": 54
+  },
+  {
+   "doc": "PoolController/Mosquitto%20ACL%20Workstream.md",
+   "chunk_index": 13,
+   "char_count": 468,
+   "estimate": 234,
+   "real_tokens": 142
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 0,
+   "char_count": 161,
+   "estimate": 81,
+   "real_tokens": 50
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 1,
+   "char_count": 139,
+   "estimate": 70,
+   "real_tokens": 30
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 2,
+   "char_count": 77,
+   "estimate": 39,
+   "real_tokens": 14
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 3,
+   "char_count": 653,
+   "estimate": 327,
+   "real_tokens": 160
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 4,
+   "char_count": 411,
+   "estimate": 206,
+   "real_tokens": 92
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 5,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 193
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 6,
+   "char_count": 153,
+   "estimate": 77,
+   "real_tokens": 46
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 7,
+   "char_count": 351,
+   "estimate": 176,
+   "real_tokens": 73
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 8,
+   "char_count": 285,
+   "estimate": 143,
+   "real_tokens": 79
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 9,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 166
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 10,
+   "char_count": 270,
+   "estimate": 135,
+   "real_tokens": 63
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 11,
+   "char_count": 380,
+   "estimate": 190,
+   "real_tokens": 104
+  },
+  {
+   "doc": "PoolController/Simulator%20Workstream.md",
+   "chunk_index": 12,
+   "char_count": 490,
+   "estimate": 245,
+   "real_tokens": 119
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 0,
+   "char_count": 161,
+   "estimate": 81,
+   "real_tokens": 50
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 1,
+   "char_count": 169,
+   "estimate": 85,
+   "real_tokens": 37
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 2,
+   "char_count": 303,
+   "estimate": 152,
+   "real_tokens": 73
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 3,
+   "char_count": 248,
+   "estimate": 124,
+   "real_tokens": 96
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 4,
+   "char_count": 508,
+   "estimate": 254,
+   "real_tokens": 168
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 5,
+   "char_count": 538,
+   "estimate": 269,
+   "real_tokens": 123
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 6,
+   "char_count": 449,
+   "estimate": 225,
+   "real_tokens": 146
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 7,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 149
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 8,
+   "char_count": 234,
+   "estimate": 117,
+   "real_tokens": 55
+  },
+  {
+   "doc": "PoolController/UI%20Workstream.md",
+   "chunk_index": 9,
+   "char_count": 280,
+   "estimate": 140,
+   "real_tokens": 81
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 0,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 261
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 1,
+   "char_count": 251,
+   "estimate": 126,
+   "real_tokens": 106
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 2,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 3,
+   "char_count": 435,
+   "estimate": 218,
+   "real_tokens": 119
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 4,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 198
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 5,
+   "char_count": 392,
+   "estimate": 196,
+   "real_tokens": 108
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 6,
+   "char_count": 290,
+   "estimate": 145,
+   "real_tokens": 77
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 7,
+   "char_count": 126,
+   "estimate": 63,
+   "real_tokens": 31
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 8,
+   "char_count": 637,
+   "estimate": 319,
+   "real_tokens": 203
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 9,
+   "char_count": 683,
+   "estimate": 342,
+   "real_tokens": 320
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 10,
+   "char_count": 618,
+   "estimate": 309,
+   "real_tokens": 280
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 11,
+   "char_count": 638,
+   "estimate": 319,
+   "real_tokens": 186
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 12,
+   "char_count": 331,
+   "estimate": 166,
+   "real_tokens": 111
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 13,
+   "char_count": 558,
+   "estimate": 279,
+   "real_tokens": 153
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 14,
+   "char_count": 350,
+   "estimate": 175,
+   "real_tokens": 86
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 15,
+   "char_count": 598,
+   "estimate": 299,
+   "real_tokens": 180
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 16,
+   "char_count": 623,
+   "estimate": 312,
+   "real_tokens": 195
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 17,
+   "char_count": 645,
+   "estimate": 323,
+   "real_tokens": 191
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 18,
+   "char_count": 669,
+   "estimate": 335,
+   "real_tokens": 186
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 19,
+   "char_count": 606,
+   "estimate": 303,
+   "real_tokens": 190
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 20,
+   "char_count": 615,
+   "estimate": 308,
+   "real_tokens": 191
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 21,
+   "char_count": 506,
+   "estimate": 253,
+   "real_tokens": 145
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 22,
+   "char_count": 528,
+   "estimate": 264,
+   "real_tokens": 135
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 23,
+   "char_count": 473,
+   "estimate": 237,
+   "real_tokens": 121
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 24,
+   "char_count": 565,
+   "estimate": 283,
+   "real_tokens": 163
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 25,
+   "char_count": 545,
+   "estimate": 273,
+   "real_tokens": 130
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 26,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 27,
+   "char_count": 81,
+   "estimate": 41,
+   "real_tokens": 27
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 28,
+   "char_count": 75,
+   "estimate": 38,
+   "real_tokens": 25
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 29,
+   "char_count": 449,
+   "estimate": 225,
+   "real_tokens": 125
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 30,
+   "char_count": 397,
+   "estimate": 199,
+   "real_tokens": 127
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 31,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 32,
+   "char_count": 60,
+   "estimate": 30,
+   "real_tokens": 19
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 33,
+   "char_count": 122,
+   "estimate": 61,
+   "real_tokens": 36
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 34,
+   "char_count": 69,
+   "estimate": 35,
+   "real_tokens": 34
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 35,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 36,
+   "char_count": 73,
+   "estimate": 37,
+   "real_tokens": 24
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 37,
+   "char_count": 144,
+   "estimate": 72,
+   "real_tokens": 45
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 38,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 39,
+   "char_count": 368,
+   "estimate": 184,
+   "real_tokens": 120
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 40,
+   "char_count": 259,
+   "estimate": 130,
+   "real_tokens": 91
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 41,
+   "char_count": 322,
+   "estimate": 161,
+   "real_tokens": 105
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 42,
+   "char_count": 424,
+   "estimate": 212,
+   "real_tokens": 122
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 43,
+   "char_count": 462,
+   "estimate": 231,
+   "real_tokens": 130
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 44,
+   "char_count": 462,
+   "estimate": 231,
+   "real_tokens": 132
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 45,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 238
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 46,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 208
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 47,
+   "char_count": 176,
+   "estimate": 88,
+   "real_tokens": 55
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 48,
+   "char_count": 514,
+   "estimate": 257,
+   "real_tokens": 141
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 49,
+   "char_count": 574,
+   "estimate": 287,
+   "real_tokens": 172
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 50,
+   "char_count": 356,
+   "estimate": 178,
+   "real_tokens": 93
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 51,
+   "char_count": 538,
+   "estimate": 269,
+   "real_tokens": 145
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 52,
+   "char_count": 466,
+   "estimate": 233,
+   "real_tokens": 134
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 53,
+   "char_count": 439,
+   "estimate": 220,
+   "real_tokens": 111
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 54,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 207
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 55,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 210
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 56,
+   "char_count": 450,
+   "estimate": 225,
+   "real_tokens": 125
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 57,
+   "char_count": 580,
+   "estimate": 290,
+   "real_tokens": 153
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 58,
+   "char_count": 223,
+   "estimate": 112,
+   "real_tokens": 45
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 59,
+   "char_count": 417,
+   "estimate": 209,
+   "real_tokens": 127
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 60,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 208
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 61,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 264
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 62,
+   "char_count": 286,
+   "estimate": 143,
+   "real_tokens": 120
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 63,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 64,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 230
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 65,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 292
+  },
+  {
+   "doc": "Supabase/Analytics.md",
+   "chunk_index": 66,
+   "char_count": 335,
+   "estimate": 168,
+   "real_tokens": 121
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 0,
+   "char_count": 488,
+   "estimate": 244,
+   "real_tokens": 196
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 1,
+   "char_count": 288,
+   "estimate": 144,
+   "real_tokens": 90
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 2,
+   "char_count": 829,
+   "estimate": 415,
+   "real_tokens": 265
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 3,
+   "char_count": 540,
+   "estimate": 270,
+   "real_tokens": 145
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 4,
+   "char_count": 745,
+   "estimate": 373,
+   "real_tokens": 193
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 5,
+   "char_count": 343,
+   "estimate": 172,
+   "real_tokens": 88
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 6,
+   "char_count": 697,
+   "estimate": 349,
+   "real_tokens": 212
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 7,
+   "char_count": 612,
+   "estimate": 306,
+   "real_tokens": 176
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 8,
+   "char_count": 94,
+   "estimate": 47,
+   "real_tokens": 31
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 9,
+   "char_count": 110,
+   "estimate": 55,
+   "real_tokens": 28
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 10,
+   "char_count": 98,
+   "estimate": 49,
+   "real_tokens": 28
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 11,
+   "char_count": 125,
+   "estimate": 63,
+   "real_tokens": 35
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 12,
+   "char_count": 117,
+   "estimate": 59,
+   "real_tokens": 31
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 13,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 14,
+   "char_count": 609,
+   "estimate": 305,
+   "real_tokens": 177
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 15,
+   "char_count": 503,
+   "estimate": 252,
+   "real_tokens": 187
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 16,
+   "char_count": 371,
+   "estimate": 186,
+   "real_tokens": 131
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 17,
+   "char_count": 79,
+   "estimate": 40,
+   "real_tokens": 21
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 18,
+   "char_count": 458,
+   "estimate": 229,
+   "real_tokens": 192
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 19,
+   "char_count": 497,
+   "estimate": 249,
+   "real_tokens": 219
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 20,
+   "char_count": 476,
+   "estimate": 238,
+   "real_tokens": 234
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 21,
+   "char_count": 490,
+   "estimate": 245,
+   "real_tokens": 184
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 22,
+   "char_count": 388,
+   "estimate": 194,
+   "real_tokens": 120
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 23,
+   "char_count": 136,
+   "estimate": 68,
+   "real_tokens": 40
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 24,
+   "char_count": 585,
+   "estimate": 293,
+   "real_tokens": 175
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 25,
+   "char_count": 703,
+   "estimate": 352,
+   "real_tokens": 207
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 26,
+   "char_count": 526,
+   "estimate": 263,
+   "real_tokens": 176
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 27,
+   "char_count": 616,
+   "estimate": 308,
+   "real_tokens": 188
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 28,
+   "char_count": 398,
+   "estimate": 199,
+   "real_tokens": 122
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 29,
+   "char_count": 660,
+   "estimate": 330,
+   "real_tokens": 181
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 30,
+   "char_count": 519,
+   "estimate": 260,
+   "real_tokens": 130
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 31,
+   "char_count": 702,
+   "estimate": 351,
+   "real_tokens": 213
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 32,
+   "char_count": 335,
+   "estimate": 168,
+   "real_tokens": 90
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 33,
+   "char_count": 566,
+   "estimate": 283,
+   "real_tokens": 199
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 34,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 228
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 35,
+   "char_count": 371,
+   "estimate": 186,
+   "real_tokens": 111
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 36,
+   "char_count": 659,
+   "estimate": 330,
+   "real_tokens": 196
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 37,
+   "char_count": 539,
+   "estimate": 270,
+   "real_tokens": 176
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 38,
+   "char_count": 560,
+   "estimate": 280,
+   "real_tokens": 185
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 39,
+   "char_count": 599,
+   "estimate": 300,
+   "real_tokens": 180
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 40,
+   "char_count": 613,
+   "estimate": 307,
+   "real_tokens": 156
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 41,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 181
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 42,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 178
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 43,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 199
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 44,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 203
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 45,
+   "char_count": 575,
+   "estimate": 288,
+   "real_tokens": 148
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 46,
+   "char_count": 25,
+   "estimate": 13,
+   "real_tokens": 7
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 47,
+   "char_count": 293,
+   "estimate": 147,
+   "real_tokens": 73
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 48,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 187
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 49,
+   "char_count": 525,
+   "estimate": 263,
+   "real_tokens": 155
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 50,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 51,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 201
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 52,
+   "char_count": 680,
+   "estimate": 340,
+   "real_tokens": 207
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 53,
+   "char_count": 130,
+   "estimate": 65,
+   "real_tokens": 42
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 54,
+   "char_count": 29,
+   "estimate": 15,
+   "real_tokens": 16
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 55,
+   "char_count": 667,
+   "estimate": 334,
+   "real_tokens": 231
+  },
+  {
+   "doc": "Supabase/Kong.md",
+   "chunk_index": 56,
+   "char_count": 682,
+   "estimate": 341,
+   "real_tokens": 212
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 0,
+   "char_count": 523,
+   "estimate": 262,
+   "real_tokens": 211
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 1,
+   "char_count": 648,
+   "estimate": 324,
+   "real_tokens": 182
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 2,
+   "char_count": 642,
+   "estimate": 321,
+   "real_tokens": 195
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 3,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 220
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 4,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 185
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 5,
+   "char_count": 349,
+   "estimate": 175,
+   "real_tokens": 94
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 6,
+   "char_count": 349,
+   "estimate": 175,
+   "real_tokens": 88
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 7,
+   "char_count": 374,
+   "estimate": 187,
+   "real_tokens": 104
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 8,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 9,
+   "char_count": 131,
+   "estimate": 66,
+   "real_tokens": 32
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 10,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 11,
+   "char_count": 90,
+   "estimate": 45,
+   "real_tokens": 29
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 12,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 13,
+   "char_count": 483,
+   "estimate": 242,
+   "real_tokens": 156
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 14,
+   "char_count": 112,
+   "estimate": 56,
+   "real_tokens": 23
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 15,
+   "char_count": 100,
+   "estimate": 50,
+   "real_tokens": 27
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 16,
+   "char_count": 166,
+   "estimate": 83,
+   "real_tokens": 42
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 17,
+   "char_count": 386,
+   "estimate": 193,
+   "real_tokens": 139
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 18,
+   "char_count": 491,
+   "estimate": 246,
+   "real_tokens": 141
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 19,
+   "char_count": 308,
+   "estimate": 154,
+   "real_tokens": 85
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 20,
+   "char_count": 302,
+   "estimate": 151,
+   "real_tokens": 74
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 21,
+   "char_count": 488,
+   "estimate": 244,
+   "real_tokens": 292
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 22,
+   "char_count": 659,
+   "estimate": 330,
+   "real_tokens": 240
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 23,
+   "char_count": 412,
+   "estimate": 206,
+   "real_tokens": 105
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 24,
+   "char_count": 672,
+   "estimate": 336,
+   "real_tokens": 234
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 25,
+   "char_count": 501,
+   "estimate": 251,
+   "real_tokens": 130
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 26,
+   "char_count": 526,
+   "estimate": 263,
+   "real_tokens": 132
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 27,
+   "char_count": 577,
+   "estimate": 289,
+   "real_tokens": 148
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 28,
+   "char_count": 613,
+   "estimate": 307,
+   "real_tokens": 208
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 29,
+   "char_count": 593,
+   "estimate": 297,
+   "real_tokens": 188
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 30,
+   "char_count": 377,
+   "estimate": 189,
+   "real_tokens": 96
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 31,
+   "char_count": 573,
+   "estimate": 287,
+   "real_tokens": 156
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 32,
+   "char_count": 420,
+   "estimate": 210,
+   "real_tokens": 101
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 33,
+   "char_count": 452,
+   "estimate": 226,
+   "real_tokens": 108
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 34,
+   "char_count": 592,
+   "estimate": 296,
+   "real_tokens": 196
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 35,
+   "char_count": 444,
+   "estimate": 222,
+   "real_tokens": 110
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 36,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 228
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 37,
+   "char_count": 219,
+   "estimate": 110,
+   "real_tokens": 65
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 38,
+   "char_count": 483,
+   "estimate": 242,
+   "real_tokens": 149
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 39,
+   "char_count": 542,
+   "estimate": 271,
+   "real_tokens": 147
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 40,
+   "char_count": 451,
+   "estimate": 226,
+   "real_tokens": 134
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 41,
+   "char_count": 493,
+   "estimate": 247,
+   "real_tokens": 106
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 42,
+   "char_count": 485,
+   "estimate": 243,
+   "real_tokens": 123
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 43,
+   "char_count": 280,
+   "estimate": 140,
+   "real_tokens": 77
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 44,
+   "char_count": 616,
+   "estimate": 308,
+   "real_tokens": 158
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 45,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 233
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 46,
+   "char_count": 154,
+   "estimate": 77,
+   "real_tokens": 52
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 47,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 48,
+   "char_count": 681,
+   "estimate": 341,
+   "real_tokens": 181
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 49,
+   "char_count": 337,
+   "estimate": 169,
+   "real_tokens": 73
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 50,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 226
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 51,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 177
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 52,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 186
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 53,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 185
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 54,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 187
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 55,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 186
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 56,
+   "char_count": 367,
+   "estimate": 184,
+   "real_tokens": 102
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 57,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 58,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 207
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 59,
+   "char_count": 283,
+   "estimate": 142,
+   "real_tokens": 83
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 60,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 209
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 61,
+   "char_count": 338,
+   "estimate": 169,
+   "real_tokens": 94
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 62,
+   "char_count": 608,
+   "estimate": 304,
+   "real_tokens": 153
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 63,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 231
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 64,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 200
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 65,
+   "char_count": 357,
+   "estimate": 179,
+   "real_tokens": 126
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 66,
+   "char_count": 279,
+   "estimate": 140,
+   "real_tokens": 93
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 67,
+   "char_count": 624,
+   "estimate": 312,
+   "real_tokens": 246
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 68,
+   "char_count": 251,
+   "estimate": 126,
+   "real_tokens": 109
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 69,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 232
+  },
+  {
+   "doc": "Supabase/Realtime.md",
+   "chunk_index": 70,
+   "char_count": 195,
+   "estimate": 98,
+   "real_tokens": 65
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 0,
+   "char_count": 246,
+   "estimate": 123,
+   "real_tokens": 104
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 1,
+   "char_count": 671,
+   "estimate": 336,
+   "real_tokens": 160
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 2,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 161
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 3,
+   "char_count": 553,
+   "estimate": 277,
+   "real_tokens": 142
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 4,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 5,
+   "char_count": 412,
+   "estimate": 206,
+   "real_tokens": 131
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 6,
+   "char_count": 399,
+   "estimate": 200,
+   "real_tokens": 158
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 7,
+   "char_count": 566,
+   "estimate": 283,
+   "real_tokens": 217
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 8,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 256
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 9,
+   "char_count": 169,
+   "estimate": 85,
+   "real_tokens": 64
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 10,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 11,
+   "char_count": 70,
+   "estimate": 35,
+   "real_tokens": 18
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 12,
+   "char_count": 77,
+   "estimate": 39,
+   "real_tokens": 24
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 13,
+   "char_count": 135,
+   "estimate": 68,
+   "real_tokens": 31
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 14,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 15,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 16,
+   "char_count": 96,
+   "estimate": 48,
+   "real_tokens": 32
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 17,
+   "char_count": 39,
+   "estimate": 20,
+   "real_tokens": 12
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 18,
+   "char_count": 46,
+   "estimate": 23,
+   "real_tokens": 15
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 19,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 20,
+   "char_count": 133,
+   "estimate": 67,
+   "real_tokens": 38
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 21,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 22,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 23,
+   "char_count": 56,
+   "estimate": 28,
+   "real_tokens": 14
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 24,
+   "char_count": 61,
+   "estimate": 31,
+   "real_tokens": 16
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 25,
+   "char_count": 70,
+   "estimate": 35,
+   "real_tokens": 20
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 26,
+   "char_count": 669,
+   "estimate": 335,
+   "real_tokens": 193
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 27,
+   "char_count": 297,
+   "estimate": 149,
+   "real_tokens": 93
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 28,
+   "char_count": 788,
+   "estimate": 394,
+   "real_tokens": 233
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 29,
+   "char_count": 7,
+   "estimate": 4,
+   "real_tokens": 2
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 30,
+   "char_count": 168,
+   "estimate": 84,
+   "real_tokens": 52
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 31,
+   "char_count": 241,
+   "estimate": 121,
+   "real_tokens": 64
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 32,
+   "char_count": 148,
+   "estimate": 74,
+   "real_tokens": 36
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 33,
+   "char_count": 291,
+   "estimate": 146,
+   "real_tokens": 94
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 34,
+   "char_count": 612,
+   "estimate": 306,
+   "real_tokens": 179
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 35,
+   "char_count": 421,
+   "estimate": 211,
+   "real_tokens": 111
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 36,
+   "char_count": 679,
+   "estimate": 340,
+   "real_tokens": 180
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 37,
+   "char_count": 374,
+   "estimate": 187,
+   "real_tokens": 80
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 38,
+   "char_count": 492,
+   "estimate": 246,
+   "real_tokens": 120
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 39,
+   "char_count": 593,
+   "estimate": 297,
+   "real_tokens": 167
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 40,
+   "char_count": 453,
+   "estimate": 227,
+   "real_tokens": 127
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 41,
+   "char_count": 195,
+   "estimate": 98,
+   "real_tokens": 44
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 42,
+   "char_count": 563,
+   "estimate": 282,
+   "real_tokens": 162
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 43,
+   "char_count": 186,
+   "estimate": 93,
+   "real_tokens": 47
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 44,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 172
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 45,
+   "char_count": 396,
+   "estimate": 198,
+   "real_tokens": 72
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 46,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 47,
+   "char_count": 701,
+   "estimate": 351,
+   "real_tokens": 258
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 48,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 259
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 49,
+   "char_count": 618,
+   "estimate": 309,
+   "real_tokens": 212
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 50,
+   "char_count": 68,
+   "estimate": 34,
+   "real_tokens": 19
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 51,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 52,
+   "char_count": 534,
+   "estimate": 267,
+   "real_tokens": 139
+  },
+  {
+   "doc": "Supabase/imgproxy.md",
+   "chunk_index": 53,
+   "char_count": 679,
+   "estimate": 340,
+   "real_tokens": 203
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 0,
+   "char_count": 240,
+   "estimate": 120,
+   "real_tokens": 56
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 1,
+   "char_count": 700,
+   "estimate": 350,
+   "real_tokens": 238
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 2,
+   "char_count": 280,
+   "estimate": 140,
+   "real_tokens": 112
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 3,
+   "char_count": 3,
+   "estimate": 2,
+   "real_tokens": 1
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 4,
+   "char_count": 81,
+   "estimate": 41,
+   "real_tokens": 24
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 5,
+   "char_count": 49,
+   "estimate": 25,
+   "real_tokens": 19
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 6,
+   "char_count": 49,
+   "estimate": 25,
+   "real_tokens": 19
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 7,
+   "char_count": 234,
+   "estimate": 117,
+   "real_tokens": 69
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 8,
+   "char_count": 592,
+   "estimate": 296,
+   "real_tokens": 239
+  },
+  {
+   "doc": "canonical-messages.md",
+   "chunk_index": 9,
+   "char_count": 257,
+   "estimate": 129,
+   "real_tokens": 59
+  }
+ ]
+}

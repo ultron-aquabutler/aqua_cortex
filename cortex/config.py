@@ -27,6 +27,10 @@ class IndexerConfig:
     chunk_overlap: int = 75
     embed_batch_size: int = 16
     embed_dim: int = 1536
+    # Verify every chunk against the embedder's own tokenizer before
+    # embedding it, and split anything that exceeds the server's real
+    # physical limit. Defaults to on: the estimator alone is a heuristic.
+    exact_token_budget: bool = True
 
     @classmethod
     def _default(cls) -> "IndexerConfig":
@@ -78,6 +82,16 @@ class IndexerConfig:
                 # for, so the dim is now a runtime knob rather than a baked
                 # image constant.
                 embed_dim=int(os.environ.get("EMBED_DIM") or idx.get("embed_dim", defaults.embed_dim)),
+                # Exact-token verification is on by default. The env var
+                # exists so an operator can disable it in an emergency
+                # without editing the TOML (e.g. if /tokenize is missing
+                # on a llama.cpp build and the fallback is unacceptable).
+                exact_token_budget=(
+                    os.environ.get("AQUA_CORTEX_EXACT_TOKEN_BUDGET", "").strip().lower()
+                    not in ("0", "false", "no", "off")
+                    if "AQUA_CORTEX_EXACT_TOKEN_BUDGET" in os.environ
+                    else bool(idx.get("exact_token_budget", defaults.exact_token_budget))
+                ),
             )
         # Vault paths may also come from env (colon-separated) when no TOML exists.
         if not cfg.vault_paths:
