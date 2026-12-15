@@ -51,10 +51,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from cortex import __version__
 from cortex.config import IndexerConfig
+from cortex.kanban_state import DEFAULT_BOARD
 from cortex.meili import load_api_key
 from cortex.post_index import (
     CompletionLedger,
     DirectoryMarkerProvider,
+    EnrichmentResult,
     FileCompletionSignalProvider,
     GitSnapshotProvider,
     KanbanSnapshotProvider,
@@ -107,9 +109,6 @@ class IndexScopedMeiliWriter:
             dim=dim,
         )
 
-    def index_count(self) -> int:
-        return self._client.count()
-
     def upsert_partial_documents(self, docs: list[dict]) -> None:
         # Partial upserts preserve the dense embedding; the linker never
         # deletes or recreates the index.
@@ -137,9 +136,6 @@ class LiveStateLinker:
         self.kanban = kanban
         self.git = git
         self._client = writer._client
-
-    def index_count(self) -> int:
-        return self.writer.index_count()
 
     def __call__(self) -> int:
         from link_live_state import _build_updates, _fetch_all_chunks, _stats
@@ -181,7 +177,7 @@ class LazyLiveStateLinker:
         swarm_file: str | None,
         kanban_db: Path,
         repo: Path,
-        key_file: str,
+        key_file: str | None,
     ):
         self.cfg = cfg
         self.swarm_file = swarm_file
@@ -209,6 +205,18 @@ class LazyLiveStateLinker:
         if not self.repo.exists():
             raise LinkerUnconfiguredError(
                 f"git repository {self.repo} does not exist"
+            )
+        if not self.key_file:
+            # Least privilege: the runner holds an *index-scoped* write
+            # key and nothing else.  Falling back to the indexer's master
+            # key would silently widen the blast radius to every index
+            # and every action on the server, so we refuse instead.
+            raise LinkerUnconfiguredError(
+                "AQUA_CORTEX_LINKER_KEY_FILE is required: the runner uses an "
+                "index-scoped Meilisearch write key and never falls back to "
+                "the indexer's master key, which is scoped to all indexes "
+                "and all actions. See the provisioning contract in the wiki "
+                "page."
             )
         try:
             api_key = load_api_key(self.key_file)
@@ -240,15 +248,6 @@ class LazyLiveStateLinker:
             git=git,
         )
 
-    def index_count(self) -> int:
-        """Number of documents in the target index.
-
-        Used by the marker's consistency gate.  A failure here is not
-        fatal — the gate degrades to "no count check" rather than
-        blocking the enrichment.
-        """
-        return self._build().index_count()
-
     def __call__(self) -> int:
         if self._linker is None:
             self._linker = self._build()
@@ -256,10 +255,20 @@ class LazyLiveStateLinker:
 
 
 def _default_kanban_db_path() -> Path:
+    """Resolve the local kanban SQLite DB.
+
+    Default layout: `~/.hermes/kanban/boards/<board>/kanban.db`. Override
+    via $AQUA_CORTEX_KANBAN_DB.
+
+    The default board is `aquabutler` (singular).  The plural
+    `aquabutlers` board was migrated and retired on 2026-09-23 (kanban
+    `t_566bda3e`) and no longer exists on disk, so defaulting to it
+    would point the runner at a path that can never resolve.
+    """
     override = os.environ.get("AQUA_CORTEX_KANBAN_DB")
     if override:
         return Path(override).expanduser()
-    board = os.environ.get("AQUA_CORTEX_BOARD", "aquabutlers")
+    board = os.environ.get("AQUA_CORTEX_BOARD", DEFAULT_BOARD)
     return Path(f"~/.hermes/kanban/boards/{board}/kanban.db").expanduser()
 
 
@@ -281,7 +290,9 @@ def _build_trigger(cfg: IndexerConfig) -> PostIndexTrigger:
     )
 
     swarm_file = os.environ.get("AQUA_CORTEX_SWARM_FILE")
-    key_file = os.environ.get("AQUA_CORTEX_LINKER_KEY_FILE") or cfg.meili_key_file
+    # The linker key is REQUIRED and never falls back to the indexer's
+    # master key — see LazyLiveStateLinker._build.
+    key_file = os.environ.get("AQUA_CORTEX_LINKER_KEY_FILE")
 
     linker = LazyLiveStateLinker(
         cfg=cfg,
@@ -300,6 +311,25 @@ def _build_trigger(cfg: IndexerConfig) -> PostIndexTrigger:
     )
 
 
+def _emit(result: EnrichmentResult) -> int:
+    """Print the JSON result and return the documented exit code.
+
+    The CLI always prints a JSON result — including on configuration
+    failures — so a caller never has to parse a traceback.
+    """
+    print(json.dumps(result.to_dict(), indent=2))
+    if result.outcome == Outcome.LINKER_FAILED:
+        # Distinct from a gate skip: the index is fine, the enrichment is
+        # not, and the enrichment may be retried without re-indexing.
+        return 1
+    if result.outcome == Outcome.CONFIGURATION_FAILED:
+        # The linker's inputs were missing.  The index was never touched.
+        return 3
+    if result.gated:
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aqua_cortex_post_index")
     parser.add_argument(
@@ -312,31 +342,58 @@ def main(argv: list[str] | None = None) -> int:
 
     _setup_logging(args.verbose)
     log.info("aqua_cortex post-index runner %s", __version__)
-    cfg = IndexerConfig.load(args.config)
+
+    # A malformed or unreadable config is a CONFIGURATION failure
+    # (exit 3), not a crash (exit 1): the index was never touched and
+    # the operator needs a JSON result they can read, not a traceback.
+    #
+    # An *explicitly named* config that does not exist is an error too.
+    # IndexerConfig.load() falls back to defaults for a missing file
+    # (the indexer's own behaviour), but for the runner that would
+    # silently enrich against default settings instead of the ones the
+    # operator asked for.
+    if args.config and not Path(args.config).expanduser().exists():
+        log.error("post-index runner config not found: %s", args.config)
+        return _emit(
+            EnrichmentResult(
+                Outcome.CONFIGURATION_FAILED,
+                f"config file not found: {args.config}",
+            )
+        )
+    try:
+        cfg = IndexerConfig.load(args.config)
+    except Exception as exc:
+        log.error("post-index runner could not load the config: %s", exc)
+        return _emit(
+            EnrichmentResult(
+                Outcome.CONFIGURATION_FAILED,
+                f"could not load the indexer config: {exc}",
+            )
+        )
+
     try:
         trigger = _build_trigger(cfg)
     except Exception as exc:
         log.error("post-index runner misconfigured: %s", exc)
-        return 1
+        return _emit(
+            EnrichmentResult(
+                Outcome.CONFIGURATION_FAILED,
+                f"post-index runner misconfigured: {exc}",
+            )
+        )
 
     try:
         result = trigger.run()
     except Exception as exc:
         log.exception("post-index runner crashed")
-        log.error("post-index runner crashed: %s", exc)
-        return 1
+        return _emit(
+            EnrichmentResult(
+                Outcome.CONFIGURATION_FAILED,
+                f"post-index runner crashed: {exc}",
+            )
+        )
 
-    print(json.dumps(result.to_dict(), indent=2))
-    if result.outcome == Outcome.LINKER_FAILED:
-        # Distinct from a gate skip: the index is fine, the enrichment is
-        # not, and the enrichment may be retried without re-indexing.
-        return 1
-    if result.outcome == Outcome.CONFIGURATION_FAILED:
-        # The linker's inputs were missing.  The index was never touched.
-        return 3
-    if result.gated:
-        return 2
-    return 0
+    return _emit(result)
 
 
 if __name__ == "__main__":

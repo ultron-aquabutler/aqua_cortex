@@ -94,7 +94,7 @@ ships partial updates back via `POST /indexes/aqua_cortex/documents?merge=true`.
 ### Env overrides (linker-specific)
 
 ```bash
-AQUA_CORTEX_BOARD=aquabutlers            # kanban board slug
+AQUA_CORTEX_BOARD=aquabutler             # kanban board slug
 AQUA_CORTEX_REPO=~/AquaButler-Server     # git repo path
 AQUA_CORTEX_SWARM=aqua-swarm             # docker context name
 AQUA_CORTEX_SWARM_FILE=/path/to.json    # skip docker, load fixture
@@ -149,10 +149,13 @@ Live-state sources:
   running task. Tolerates a failed `service ls` (returns empty index
   rather than crashing the linker).
 - **Kanban DB**: `~/.hermes/kanban/boards/<board>/kanban.db` (default
-  `aquabutlers`). Cards touched in the last 30 days are indexed by
+  `aquabutler`). Cards touched in the last 30 days are indexed by
   title tokens (`[a-z0-9]{3,}`, deduped, >=2-of-tokens threshold).
   `t_<hex>` references are extracted verbatim from chunk text and
-  must match an existing card id.
+  must match an existing card id. Timestamps in the DB are stored in
+  **mixed units** (the live board holds both UNIX seconds and UNIX
+  milliseconds), so the reader normalises them to seconds before
+  comparing or converting them.
 - **AquaButler-Server git log**: `git -C ~/AquaButler-Server log
   --since='30 days ago' --pretty=format:'%H %s'`. SHA matching is
   anchored on the **known** short/full SHA — arbitrary hex tokens
@@ -217,7 +220,6 @@ named outcome — the trigger never guesses:
 | The signal is fresh (12 h) | `stale_completion_signal` |
 | A success marker exists | `no_marker` |
 | The marker is attributable to this run | `marker_not_attributable` |
-| The marker's `docs=` matches the index count | `marker_inconsistent` |
 | *(all passed)* | `enriched` / `already_enriched` |
 
 The trigger then calls the linker **once** and records the result under a
@@ -228,6 +230,14 @@ the same run is a no-op.
 window (minus a 30-minute skew allowance). A marker left over from an
 earlier day is refused rather than misattributed. Embedding HTTP 200 lines
 are **not** completion evidence — they prove activity, not completion.
+
+The marker's `docs=` count is deliberately **not** compared against the
+live index count. `docs=` is what *that run* upserted; the index count is
+its cumulative population (the index only ever grows, and chunk-id churn
+leaves orphans behind). Those are different quantities — on the live
+cluster a marker reads `docs=275 / index_count=3400` — so the comparison
+would refuse every enrichment once the index accumulates, while proving
+nothing about attribution.
 
 **Failure kinds are distinct.** `index_not_successful` means the index run
 failed. `linker_failed` means the index is fine and only the enrichment
@@ -240,7 +250,9 @@ python3 post_index.py
 ```
 
 Exit codes: `0` enriched (or already enriched) · `2` gate skip (not an
-error) · `1` linker failed · `3` linker inputs missing.
+error) · `1` linker failed · `3` the runner's inputs were missing or
+unreadable (including a malformed config — the CLI always prints a JSON
+result, so a configuration failure is machine-readable, not a traceback).
 
 ### Env overrides (trigger-specific)
 
@@ -250,9 +262,9 @@ error) · `1` linker failed · `3` linker inputs missing.
 | `AQUA_CORTEX_MARKER_DIR` | Where the indexer's `success_*` markers live |
 | `AQUA_CORTEX_STATE_DIR` | Idempotency ledger directory |
 | `AQUA_CORTEX_SWARM_FILE` | **Required** read-only aqua-swarm snapshot (JSON) |
-| `AQUA_CORTEX_KANBAN_DB` | Read-only kanban SQLite snapshot |
+| `AQUA_CORTEX_KANBAN_DB` | Read-only kanban SQLite snapshot (default board `aquabutler`) |
 | `AQUA_CORTEX_REPO` | Read-only git checkout |
-| `AQUA_CORTEX_LINKER_KEY_FILE` | **Index-scoped** Meilisearch write key, separate from the indexer's master key |
+| `AQUA_CORTEX_LINKER_KEY_FILE` | **Required, no fallback** — index-scoped Meilisearch write key. The runner refuses to run without it rather than widening to the indexer's master key |
 
 ### Least privilege
 

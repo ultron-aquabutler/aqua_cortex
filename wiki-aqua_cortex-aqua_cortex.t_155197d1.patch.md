@@ -16,6 +16,23 @@ in the same commit so a writer with vault-write access can apply it.
 pairs (one per section). Apply with `mcp__obsidian__patch_doc` (preferred)
 or with any vault writer. Each block is self-contained.
 
+**These edits are ALREADY APPLIED** to the live page (2026-12-15, verified by
+`mcp__obsidian__read_doc`). This payload is the in-repo record of the change,
+not a script to re-run — re-applying it would duplicate the Phase 2 section.
+
+**Round-1 review corrections (2026-12-15), also already applied to the live
+page and reflected in the blocks below:**
+
+| Defect | Correction |
+|---|---|
+| The gate table and the trigger policy listed a `marker_inconsistent` gate and a `require_marker_count_match` knob | Both removed. The marker's `docs=` (that run's upserts) and the index count (cumulative population) are different quantities; comparing them refused every enrichment once the index accumulated. Attribution is the protection |
+| `AQUA_CORTEX_KANBAN_DB` documented the path `~/.hermes/kanban/boards/aqua*butlers/kanban.db` | That glob matches no board on disk. Corrected to the literal `~/.hermes/kanban/boards/aquabutler/kanban.db` — the singular `aquabutler` board; the plural one was retired 2026-09-23 (`t_566bda3e`) |
+| `AQUA_CORTEX_LINKER_KEY_FILE` was documented as "unset → falls back to `MEILI_KEY_FILE`" | The runner now **requires** an index-scoped key and refuses to fall back to the indexer's master key (which is scoped to all indexes and all actions) |
+| The kanban DB was documented without noting its mixed timestamp units | The live board stores some timestamps in **milliseconds**; the reader normalises seconds/milliseconds before comparing or converting them |
+| A malformed config escaped as a raw traceback with exit 1 | A malformed or unreadable config is `configuration_failed` / exit 3, and the CLI always prints a JSON result |
+| The page claimed "22 new tests" / "42 total green" | Corrected to 35 new tests / 54 total green |
+| The page claimed "seven gating checks" | Corrected to six — the count gate is gone |
+
 ---
 
 ## Edit 1 — Overview: Phase 2 enrichment is implemented but not yet deployed
@@ -49,8 +66,7 @@ for no benefit.
 `cortex/post_index.py` + `post_index.py` (kanban `t_155197d1`, PR #6) supply
 that trigger. It is **code only — nothing was deployed** and no live
 Swarm, Meilisearch, or kanban state was mutated. See
-[Operation → Post-index enrichment runner](#post-index-enrichment-runner)
-and [Troubleshooting → Issue 5](#issue-5--phase-2-enrichment-did-not-run).
+Operation → Post-index enrichment runner and Troubleshooting → Issue 5.
 ```
 
 ---
@@ -118,7 +134,6 @@ The runner refuses to do anything unless every gate passes:
 | The signal is fresh | `stale_completion_signal` | we would be enriching against a stale index |
 | A success marker exists | `no_marker` | no marker for this run |
 | The marker is attributable to this run | `marker_not_attributable` | the marker predates the run, or carries no `indexed_at` to correlate it |
-| The marker's doc count matches the index | `marker_inconsistent` | the marker describes a different index state |
 | (all gates passed) | `enriched` / `already_enriched` | the linker ran once, or this run was already enriched |
 
 **Attribution rule.** The marker must be *written by the same run* that the
@@ -182,9 +197,9 @@ touches none of them.
 | `AQUA_CORTEX_MARKER_DIR` | `/var/lib/aqua_cortex` | Shared with the indexer's `AQUA_CORTEX_MARKER_DIR` |
 | `AQUA_CORTEX_STATE_DIR` | `/var/lib/aqua_cortex/state` | Idempotency ledger — one JSON record per run key |
 | `AQUA_CORTEX_SWARM_FILE` | *(required)* | Read-only aqua-swarm service snapshot (JSON). **There is no Docker-socket fallback** — the runner refuses without it |
-| `AQUA_CORTEX_KANBAN_DB` | `~/.hermes/kanban/boards/aqua*butlers/kanban.db` | Read-only kanban SQLite snapshot |
+| `AQUA_CORTEX_KANBAN_DB` | `~/.hermes/kanban/boards/aquabutler/kanban.db` | Read-only kanban SQLite snapshot. The default board is `aquabutler` (singular) — the plural `aquabutlers` board was migrated and retired on 2026-09-23 (`t_566bda3e`) and no longer exists on disk |
 | `AQUA_CORTEX_REPO` | `~/AquaButler-Server` | Read-only git checkout for `linked_commits` |
-| `AQUA_CORTEX_LINKER_KEY_FILE` | *(unset → falls back to `MEILI_KEY_FILE`)* | **Index-scoped** Meilisearch write key, issued with actions limited to the `aqua_cortex` index. Must be a **separate** credential from the indexer's master key |
+| `AQUA_CORTEX_LINKER_KEY_FILE` | *(required — no fallback)* | **Index-scoped** Meilisearch write key, issued with actions limited to the `aqua_cortex` index. Must be a **separate** credential from the indexer's master key. The runner **refuses to start** without it rather than widening to the master key, which is scoped to all indexes and all actions |
 
 The runner shares `cortex/config.py` with the indexer, so `MEILI_URL`,
 `MEILI_INDEX`, `MEILI_KEY_FILE`, and `EMBED_DIM` behave the same way.
@@ -196,7 +211,14 @@ The runner shares `cortex/config.py` with the indexer, so `MEILI_URL`,
 | `max_signal_age` | 12 h | A completion signal older than this is refused — the indexer runs daily, so an older signal describes an index we would be enriching against stale |
 | `max_marker_age` | 12 h | A marker older than this is refused as unattributable |
 | `marker_skew` | 30 min | Tolerated skew between the marker's `indexed_at` and the run window |
-| `require_marker_count_match` | `true` | The marker's `docs=` must equal the live index count |
+
+The marker's `docs=` count is deliberately **not** compared against the live
+index count. `docs=` is what *that run* upserted; the index count is its
+cumulative population (the index only ever grows, and chunk-id churn leaves
+orphans behind). Those are different quantities — a live marker reads
+`docs=275 / index_count=3400` — so the comparison would refuse every
+enrichment once the index accumulates, while proving nothing about
+attribution. Attribution is the protection.
 
 **Placement constraints**:
 ```
@@ -228,8 +250,7 @@ exits non-zero.
 | `stale_completion_signal` | 2 | The signal is older than 12 h | Usually a stale signal file left over from a previous day |
 | `no_marker` | 2 | No `success_*` marker for the run | The index run did not complete, or its marker went missing |
 | `marker_not_attributable` | 2 | The marker predates the run, is too old, or has no `indexed_at` | **Do not** attribute an old marker to a new run. Check the marker's `indexed_at` against the run's `started_at` |
-| `marker_inconsistent` | 2 | Marker `docs=` disagrees with the live index count | The marker describes a different index state — check whether the index was rebuilt after the marker was written |
-| `configuration_failed` | 3 | A required input is missing or unreadable | Check `AQUA_CORTEX_SWARM_FILE`, `AQUA_CORTEX_KANBAN_DB`, `AQUA_CORTEX_REPO`, `AQUA_CORTEX_LINKER_KEY_FILE` |
+| `configuration_failed` | 3 | A required input is missing or unreadable — including a malformed config | Check `AQUA_CORTEX_SWARM_FILE`, `AQUA_CORTEX_KANBAN_DB`, `AQUA_CORTEX_REPO`, `AQUA_CORTEX_LINKER_KEY_FILE`. The CLI always prints a JSON result, so a configuration failure is machine-readable, not a traceback |
 | `linker_failed` | 1 | The enrichment ran and failed | The index is fine — **retry the enrichment alone**, without re-running the indexer |
 | `already_enriched` | 0 | This run was already enriched | Nothing to do; this is the idempotency path |
 
@@ -267,7 +288,7 @@ happen at runtime — that is the pending state, not a regression.
 |------------|------|----------|---------|--------|
 | Approved constrained observer | Process | *(TBD — Ultron)* | Establishes the index task's terminal state + exit code and writes `completion_signal.json`. The runner holds **no** Docker socket and **no** Swarm credential | **TBD — Ultron** |
 | aqua-swarm service snapshot | JSON file | *(TBD — path)* | `live_state` + `linked_services` source. Read-only; replaces the Docker-context path | **TBD — Ultron** |
-| kanban DB snapshot | SQLite file | `~/.hermes/kanban/boards/aqua*butlers/kanban.db` | `linked_cards` source. Read-only | exists |
+| kanban DB snapshot | SQLite file | `~/.hermes/kanban/boards/aquabutler/kanban.db` | `linked_cards` source. Read-only. Timestamps in this DB are stored in **mixed units** (UNIX seconds *and* milliseconds), so the reader normalises them before comparing or converting | exists |
 | `AquaButler-Server` checkout | git repo | `~/AquaButler-Server` | `linked_commits` source. Read-only | exists |
 | Index-scoped Meilisearch key | API key | *(TBD — issued)* | Write access limited to the `aqua_cortex` index; **separate** from the indexer's master key | **TBD — Ultron** |
 | `links` index | Meilisearch index | `meili.loc.wallacearizona.us` | A **separate** system — the enrichment must never touch it | untouched by design |

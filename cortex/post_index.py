@@ -35,8 +35,14 @@ Gating rules (in order):
   4. There must be a success marker, and that marker must be
      *attributable to this run*.  An unattributable marker (from a
      different run, or older than the run) is refused.
-  5. The marker's own content must be internally consistent (it reports
-     the same document count the index reports).
+
+Attribution is the protection against "this marker belongs to a
+different run".  The marker is deliberately NOT cross-checked against
+the live index's document count: ``docs=`` is the number of documents
+*that run* upserted, while the index count is the cumulative
+population of an index that only ever grows (chunk-id churn leaves
+orphans behind), so the two are not comparable quantities.  See
+``_marker_gate`` for the full reasoning.
 
 If the same run is presented again after a successful enrichment, the
 trigger reports ``already_enriched`` and does no work — the idempotency
@@ -57,7 +63,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 log = logging.getLogger("aqua_cortex.post_index")
 
@@ -104,7 +110,6 @@ class Outcome(str, Enum):
     STALE_COMPLETION_SIGNAL = "stale_completion_signal"
     NO_MARKER = "no_marker"
     MARKER_NOT_ATTRIBUTABLE = "marker_not_attributable"
-    MARKER_INCONSISTENT = "marker_inconsistent"
     # Failure outcomes — the enrichment could not be completed.
     LINKER_FAILED = "linker_failed"
     CONFIGURATION_FAILED = "configuration_failed"
@@ -118,7 +123,6 @@ GATE_OUTCOMES = frozenset(
         Outcome.STALE_COMPLETION_SIGNAL,
         Outcome.NO_MARKER,
         Outcome.MARKER_NOT_ATTRIBUTABLE,
-        Outcome.MARKER_INCONSISTENT,
     }
 )
 
@@ -329,17 +333,45 @@ class FileCompletionSignalProvider:
     credential: the observer does the privileged read, the trigger does
     the policy decision.
 
-    The signal file's ``mtime`` bounds staleness — a signal file that has
-    not been touched within ``max_age`` is treated as stale.
+    The signal file's ``mtime`` bounds staleness — a signal file that
+    has not been touched within ``max_age`` is treated as stale and is
+    refused here, before the trigger ever sees it.  This is a *second*
+    bound, independent of the trigger's ``max_signal_age`` (which
+    measures the age of the run the signal describes, from the
+    ``started_at`` inside the file).  The file mtime is the observer's
+    own write time: a stale file left lying on disk cannot be mistaken
+    for a fresh signal even if its contents still look current.
     """
 
     def __init__(self, path: str | os.PathLike[str], *, max_age: timedelta = timedelta(hours=6)):
         self.path = Path(path)
         self.max_age = max_age
 
+    def _stale_by_mtime(self) -> bool:
+        """True when the file has not been modified within ``max_age``."""
+        try:
+            mtime = datetime.fromtimestamp(
+                self.path.stat().st_mtime, tz=timezone.utc
+            )
+        except OSError as exc:
+            log.warning("completion signal %s unreadable: %s", self.path, exc)
+            return True
+        age = _utcnow() - mtime
+        if age > self.max_age:
+            log.info(
+                "completion signal %s is %s old (max %s) — treated as stale",
+                self.path,
+                age,
+                self.max_age,
+            )
+            return True
+        return False
+
     def latest_signal(self) -> CompletionSignal | None:
         if not self.path.exists():
             log.info("no completion signal at %s", self.path)
+            return None
+        if self._stale_by_mtime():
             return None
         try:
             payload = json.loads(self.path.read_text(encoding="utf-8"))
@@ -515,11 +547,6 @@ class TriggerConfig:
     #: normally *after* ``started_at`` and at or after ``finished_at``.
     marker_skew: timedelta = timedelta(minutes=30)
 
-    #: When the marker reports a document count, require the index to
-    #: report the same count.  Catches "the marker is from a different
-    #: run" without needing task identity in the marker.
-    require_marker_count_match: bool = True
-
 
 class PostIndexTrigger:
     """Decide whether a successful index run should be enriched.
@@ -632,25 +659,22 @@ class PostIndexTrigger:
                 task_id=signal.task_id,
             )
 
-        # Internal consistency: the marker claims a document count.  The
-        # index must agree, otherwise the marker belongs to a different
-        # index state than the one we are about to enrich.
-        if self.config.require_marker_count_match and marker.docs is not None:
-            counter = getattr(self.linker, "index_count", None)
-            if isinstance(counter, Callable):
-                try:
-                    actual = int(counter())
-                except Exception as exc:  # pragma: no cover - defensive
-                    log.warning("could not read index count: %s", exc)
-                    actual = None
-                if actual is not None and actual != marker.docs:
-                    return EnrichmentResult(
-                        Outcome.MARKER_INCONSISTENT,
-                        f"marker reports {marker.docs} docs but the index "
-                        f"reports {actual}",
-                        run_key=signal.run_key,
-                        task_id=signal.task_id,
-                    )
+        # No document-count cross-check here, on purpose.
+        #
+        # The marker reports `docs=` — the number of documents *that run*
+        # upserted.  The live index reports `numberOfDocuments` — the
+        # cumulative population of an index that only ever grows (chunk
+        # ids are `sha256(doc_path + chunk_index)`, so a change in
+        # chunks-per-file shifts ids and leaves orphans behind).  Those
+        # are different quantities: on the live cluster a marker reads
+        # `docs=275 / index_count=3400`.  Requiring them to be equal
+        # refuses every enrichment once the index accumulates, and it
+        # does not buy the protection it claims: a marker from a
+        # *different* run with the same doc count passes, because the
+        # marker carries no task identity.
+        #
+        # Attribution is the real protection, and it is enforced above:
+        # the marker's own timestamp must fall inside this run's window.
         return None
 
     # -- main ----------------------------------------------------------

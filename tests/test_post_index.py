@@ -127,12 +127,13 @@ class _TriggerTestBase(unittest.TestCase):
         marker: MarkerInfo | None,
         linker: _StubLinker | None = None,
         config: TriggerConfig | None = None,
+        ledger: CompletionLedger | None = None,
     ) -> tuple[PostIndexTrigger, _StubLinker]:
         linker = linker or _StubLinker()
         trigger = PostIndexTrigger(
             signal_provider=_StubSignalProvider(signal),
             marker_provider=_StubMarkerProvider(marker),
-            ledger=CompletionLedger(self.state_dir),
+            ledger=ledger or CompletionLedger(self.state_dir),
             linker=linker,
             config=config,
             now=lambda: NOW,
@@ -225,9 +226,13 @@ class TestMarkerGating(_TriggerTestBase):
         self.assertTrue(result.gated)
         self.assertEqual(linker.calls, 0)
 
-    def test_marker_with_stale_document_count_is_refused(self) -> None:
-        # The marker says 374 docs, the index says 120 — the marker is
-        # describing a different index state.
+    def test_marker_document_count_is_not_compared_to_the_index(self) -> None:
+        # The marker reports the docs *that run* upserted; the index
+        # reports its cumulative population.  Those are different
+        # quantities, so the trigger must NOT refuse a marker whose
+        # count differs from the index's — in the accumulating regime
+        # (live marker: docs=275 / index_count=3400) that would refuse
+        # every enrichment.
         linker = _StubLinker(index_count=120)
         trigger, _ = self.make_trigger(
             signal=_signal(),
@@ -235,9 +240,40 @@ class TestMarkerGating(_TriggerTestBase):
             linker=linker,
         )
         result = trigger.run()
-        self.assertEqual(result.outcome, Outcome.MARKER_INCONSISTENT)
-        self.assertTrue(result.gated)
+        self.assertEqual(result.outcome, Outcome.ENRICHED)
+        self.assertEqual(linker.calls, 1)
+
+    def test_gate_skip_never_touches_the_linker(self) -> None:
+        # A gate skip must not load the swarm snapshot, the kanban DB,
+        # the git checkout or the Meilisearch key.  The stub linker
+        # raises if it is called at all.
+        linker = _StubLinker(raises=AssertionError("linker must not be called"))
+        trigger, _ = self.make_trigger(
+            signal=_signal(success=False, exit_code=1),
+            marker=_marker(),
+            linker=linker,
+        )
+        result = trigger.run()
+        self.assertEqual(result.outcome, Outcome.INDEX_NOT_SUCCESSFUL)
         self.assertEqual(linker.calls, 0)
+
+    def test_already_enriched_path_never_touches_the_linker(self) -> None:
+        # The idempotency no-op must not load the privileged inputs
+        # either.
+        trigger, linker = self.make_trigger(signal=_signal(), marker=_marker())
+        first = trigger.run()
+        self.assertEqual(first.outcome, Outcome.ENRICHED)
+
+        strict = _StubLinker(raises=AssertionError("linker must not be called"))
+        trigger2, _ = self.make_trigger(
+            signal=_signal(),
+            marker=_marker(),
+            linker=strict,
+            ledger=CompletionLedger(self.state_dir),
+        )
+        second = trigger2.run()
+        self.assertEqual(second.outcome, Outcome.ALREADY_ENRICHED)
+        self.assertEqual(strict.calls, 0)
 
     def test_marker_age_window_is_enforced(self) -> None:
         # The marker is inside the run's window but older than the
@@ -460,6 +496,232 @@ class TestProviders(_TriggerTestBase):
         self.assertEqual(info.embed_dim, 1536)
         self.assertEqual(info.application, "aqua_cortex")
         self.assertIsNotNone(info.indexed_at)
+
+
+# ---------------------------------------------------------------------------
+# Signal-file staleness (mtime bound)
+# ---------------------------------------------------------------------------
+
+
+class TestSignalFileStaleness(_TriggerTestBase):
+    def _write_signal(self, path: Path, *, mtime_offset: float = 0.0) -> None:
+        path.write_text(
+            json.dumps(
+                {
+                    "task_id": "task-xyz",
+                    "started_at": "2026-12-15T18:40:00Z",
+                    "finished_at": "2026-12-15T18:55:00Z",
+                    "success": True,
+                    "exit_code": 0,
+                }
+            ),
+            encoding="utf-8",
+        )
+        import os
+        import time
+
+        when = time.time() + mtime_offset
+        os.utime(path, (when, when))
+
+    def test_fresh_signal_file_is_read(self) -> None:
+        path = Path(self._tmp.name) / "completion_signal.json"
+        self._write_signal(path)
+        provider = FileCompletionSignalProvider(path)
+        signal = provider.latest_signal()
+        self.assertIsNotNone(signal)
+
+    def test_stale_signal_file_is_refused(self) -> None:
+        # The file has not been touched for longer than max_age.  Its
+        # contents still look current — only the mtime reveals that it
+        # is a leftover.
+        path = Path(self._tmp.name) / "completion_signal.json"
+        self._write_signal(path, mtime_offset=-7 * 3600)
+        provider = FileCompletionSignalProvider(path, max_age=timedelta(hours=6))
+        self.assertIsNone(provider.latest_signal())
+
+    def test_max_age_boundary_is_respected(self) -> None:
+        path = Path(self._tmp.name) / "completion_signal.json"
+        self._write_signal(path, mtime_offset=-3600)
+        provider = FileCompletionSignalProvider(path, max_age=timedelta(hours=2))
+        self.assertIsNotNone(provider.latest_signal())
+
+
+# ---------------------------------------------------------------------------
+# CLI contract (exit codes, config errors, board default)
+# ---------------------------------------------------------------------------
+
+
+class TestCliContract(unittest.TestCase):
+    """The CLI is the operator-facing surface: exit codes and the JSON
+    result are part of the contract."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def _run_cli(self, argv: list[str], env: dict[str, str] | None = None) -> tuple[int, str]:
+        import contextlib
+        import io
+        import os
+
+        import post_index as cli
+
+        old = dict(os.environ)
+        os.environ.update(env or {})
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                code = cli.main(argv)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        return code, buf.getvalue()
+
+    def test_malformed_config_exits_3_with_a_json_result(self) -> None:
+        bad = self.tmp / "bad.toml"
+        bad.write_text("this is not = valid = toml [[[", encoding="utf-8")
+        code, out = self._run_cli(["--config", str(bad)])
+        self.assertEqual(code, 3)
+        payload = json.loads(out)
+        self.assertEqual(payload["outcome"], "configuration_failed")
+        self.assertIn("config", payload["detail"])
+
+    def test_unreadable_config_exits_3_with_a_json_result(self) -> None:
+        code, out = self._run_cli(["--config", str(self.tmp / "nope.toml")])
+        self.assertEqual(code, 3)
+        payload = json.loads(out)
+        self.assertEqual(payload["outcome"], "configuration_failed")
+
+    def test_default_kanban_board_resolves_to_an_existing_board(self) -> None:
+        # Regression: the default used to name the retired `aquabutlers`
+        # board, which does not exist on disk.
+        import os
+
+        import post_index as cli
+
+        old = dict(os.environ)
+        os.environ.pop("AQUA_CORTEX_KANBAN_DB", None)
+        os.environ.pop("AQUA_CORTEX_BOARD", None)
+        try:
+            resolved = cli._default_kanban_db_path()
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        self.assertEqual(resolved.parent.name, "aquabutler")
+        self.assertTrue(
+            resolved.exists(),
+            f"default kanban DB {resolved} does not exist — the default "
+            "board must resolve to a board that is actually present",
+        )
+
+    def test_linker_key_never_falls_back_to_the_master_key(self) -> None:
+        # Least privilege: with AQUA_CORTEX_LINKER_KEY_FILE unset the
+        # runner must refuse rather than use the indexer's master key.
+        import os
+
+        import post_index as cli
+        from cortex.config import IndexerConfig
+
+        old = dict(os.environ)
+        os.environ.pop("AQUA_CORTEX_LINKER_KEY_FILE", None)
+        try:
+            trigger = cli._build_trigger(IndexerConfig._default())
+            linker = trigger.linker
+            self.assertIsNone(linker.key_file)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+
+
+# ---------------------------------------------------------------------------
+# Kanban loader: mixed timestamp units
+# ---------------------------------------------------------------------------
+
+
+class TestKanbanLoaderTimestampUnits(unittest.TestCase):
+    """The live board stores some timestamps in milliseconds.
+
+    Reading a millisecond value as seconds yields year 58640 and raises
+    ValueError out of datetime.fromtimestamp, which made enrichment
+    impossible against the live board.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def _make_db(self, rows: list[tuple[str, int, str]]) -> Path:
+        import sqlite3
+
+        db = self.tmp / "kanban.db"
+        con = sqlite3.connect(str(db))
+        con.executescript(
+            """
+            CREATE TABLE tasks (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE TABLE task_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                payload TEXT,
+                created_at INTEGER NOT NULL
+            );
+            """
+        )
+        now = int(datetime.now(timezone.utc).timestamp())
+        for card_id, created_at, status in rows:
+            con.execute(
+                "INSERT INTO tasks(id,title,status,created_at) VALUES(?,?,?,?)",
+                (card_id, f"Card {card_id}", status, created_at),
+            )
+            con.execute(
+                "INSERT INTO task_events(task_id,kind,created_at) VALUES(?,?,?)",
+                (card_id, "created", created_at),
+            )
+        con.commit()
+        con.close()
+        return db
+
+    def test_millisecond_timestamps_are_normalised(self) -> None:
+        from cortex.kanban_state import _to_unix_ts
+
+        now = int(datetime.now(timezone.utc).timestamp())
+        ms = now * 1000
+        self.assertEqual(_to_unix_ts(ms), now)
+        self.assertEqual(_to_unix_ts(now), now)
+        self.assertEqual(_to_unix_ts(str(ms)), now)
+
+    def test_loader_reads_a_board_with_mixed_units(self) -> None:
+        from cortex.kanban_state import load
+
+        now = int(datetime.now(timezone.utc).timestamp())
+        db = self._make_db(
+            [
+                ("t_seconds", now - 3600, "done"),
+                ("t_millis", (now - 7200) * 1000, "done"),
+            ]
+        )
+        index = load(db)
+        ids = {c.id for c in index.cards}
+        self.assertIn("t_seconds", ids)
+        self.assertIn("t_millis", ids)
+        for card in index.cards:
+            # Every indexed_at must be a real date, not year 58640.
+            self.assertTrue(card.indexed_at.startswith("20"), card.indexed_at)
+
+    def test_loader_raises_instead_of_returning_an_empty_index(self) -> None:
+        # A missing DB must not look like "a board with no cards" —
+        # that would silently drop every card link while exiting 0.
+        from cortex.kanban_state import load
+
+        with self.assertRaises(FileNotFoundError):
+            load(self.tmp / "does_not_exist.db")
 
 
 if __name__ == "__main__":
