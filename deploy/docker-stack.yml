@@ -163,7 +163,14 @@ services:
         condition: none
       resources:
         limits:
-          memory: 512M
+          # 2026-12-15 (kanban t_aa051eae): the live Home Swarm service runs
+          # with a 2 GiB limit (verified 2026-12-15:
+          # .Spec.TaskTemplate.Resources.Limits.MemoryBytes = 2147483648).
+          # This branch line still carried 512M, so a redeploy from it would
+          # have silently regressed the live limit by 4x and risked an
+          # OOM-kill mid-index. Match the live spec. Same change as PR #5 on
+          # master (3f27515); the reservation is unchanged at 128M.
+          memory: 2G
         reservations:
           memory: 128M
       placement:

@@ -3,8 +3,13 @@ name: ci
 on:
   push:
     branches: [master]
+  # 2026-12-15 (kanban t_aa051eae): the live Aqua Cortex line is
+  # `feature/embed-loc-1536`, not master -- master still declares the
+  # pre-reorg vault path and the old llama.loc embedder. PRs against the
+  # live line must run CI too, otherwise the token-budget regression
+  # suites below never gate the code that actually gets deployed.
   pull_request:
-    branches: [master]
+    branches: [master, feature/embed-loc-1536]
 
 jobs:
   smoke:
