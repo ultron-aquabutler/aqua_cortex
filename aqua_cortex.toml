@@ -17,12 +17,10 @@ vault_paths = [
   "/mnt/Stor1/appdata/obsidian/Obsidian Vault/AquaButler",
 ]
 
-# llama.cpp /v1/embeddings endpoint (OpenAI-compatible). Default to the
-# Traefik-fronted public hostname — that works from any host (local runs on
-# this manager, swarm container, CI) without needing overlay-network access.
-# Inside a host that is attached to the llamacpp overlay you can override to
-# the overlay VIP `http://llamacpp_llama-server:18080` for lower latency.
-llama_url  = "https://llama.loc.wallacearizona.us"
+# llama.cpp /v1/embeddings endpoint (OpenAI-compatible). Use the
+# Traefik-fronted embedding router; llama.loc is chat-only and does not serve
+# /v1/embeddings.
+llama_url  = "https://embed.loc.wallacearizona.us"
 llama_model = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
 
 # Meilisearch on the home swarm (docker-tools stack). The master key is
