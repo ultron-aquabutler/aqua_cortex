@@ -26,6 +26,22 @@ jobs:
         run: |
           python -m unittest tests.test_smoke_index -v
 
+      - name: Run token-budget regression tests
+        # Guards the Qwen 512-token physical batch limit. The chunker
+        # budget used to be estimated at 1 token per 4 chars, which
+        # undercounted dense Markdown by up to 3x and let three chunks
+        # exceed the server limit -- they were then silently skipped while
+        # the run still reported success (kanban t_aa051eae). The fixtures
+        # carry token counts measured against the live embedder.
+        run: |
+          python -m unittest tests.test_chunker_token_budget -v
+
+      - name: Run refusal-is-fatal test
+        # A chunk the embedder refuses must abort the run, not shrink the
+        # index quietly (kanban t_aa051eae).
+        run: |
+          python -m unittest tests.test_indexer_refusal_is_fatal -v
+
       - name: Run deploy-wrapper test (registry auth flag)
         # Guards the --with-registry-auth contract: the Swarm agent's
         # registry credential is carried by the deploy invocation alone, so
