@@ -316,6 +316,18 @@ stack, or override the schedule in `deploy/docker-stack.yml` to an explicit
 cron expression in the daemon's local zone (e.g. `0 0 20 * * *` = 20:00 MST
 = 03:00 UTC).
 
+**Verified live 2026-12-15** — the daemon states the fire time it computed,
+which is the authoritative answer to "when will this actually run":
+
+```
+INF Add cronjob with schedule @daily service=aqua_cortex_aqua_cortex_indexer
+DBG Cronjob scheduled next_run=2026-12-16T07:00:00Z schedule=@daily service=aqua_cortex_aqua_cortex_indexer
+DBG 3 scheduled services found through labels
+```
+
+`next_run=2026-12-16T07:00:00Z` is 07:00 UTC = midnight America/Phoenix,
+matching the daemon container's `TZ` and every historical success marker.
+
 Both stacks mount the existing `meili_master_key` Docker secret at
 `/run/secrets/meili_master_key` (the indexer reads it on startup) and
 join the `traefik_proxy` overlay network. Meilisearch is on that same
