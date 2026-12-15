@@ -176,18 +176,33 @@ services:
       # the service to scale 0 -> 1 at the scheduled time and back to 0 when
       # the task exits.
       #
-      # 2026-12-15 (kanban t_aa2a0184): the label set was corrected to match
-      # the two proven-working targets on this cluster (docker-tools_cleanup
-      # and docker-tools_shepherd). The daemon honours `swarm.cronjob.tz`;
-      # the per-service `swarm.cronjob.schedule-timezone` label is NOT a
-      # swarm-cronjob label and was ignored — the daemon's own container TZ
-      # (America/Phoenix) decided the fire time.
+      # 2026-12-15 (kanban t_aa2a0184): the fire time was pinned down, and the
+      # previous comment in this block was wrong twice over.
+      #
+      # swarm-cronjob v1.16.1 recognises exactly seven labels: enable,
+      # schedule, skip-running, replicas, registry-auth, query-registry and
+      # scaledown. Its label parser is a `switch` with no default case, so ANY
+      # other label is silently ignored — verified two ways: the running
+      # daemon's own binary contains no "schedule-timezone" or ".tz" label
+      # string, and upstream internal/app/app.go has no such `case`.
+      #
+      # So BOTH `swarm.cronjob.schedule-timezone=UTC` (the old value) and
+      # `swarm.cronjob.tz=America/Phoenix` are inert decoration. The fire time
+      # is decided by the DAEMON container's own timezone: the daemon calls
+      # cron.New(cron.WithParser(...)) with no WithLocation(), so robfig/cron
+      # falls back to time.Local, which inside the daemon container is
+      # TZ=America/Phoenix.
+      #
+      # The tz label is kept for parity with the two proven siblings on this
+      # cluster (docker-tools_cleanup, docker-tools_shepherd — whose own tz
+      # labels are equally inert) and for forward-compatibility if a future
+      # daemon release adds it. It does NOT affect the fire time today.
       #
       # Measured, not assumed: every historical success marker on ironman is
       # stamped 00:0x -0700 == 07:0x UTC (e.g. success_2026-12-06 at
       # 00:05 -0700, indexed_at=2026-12-06T07:05:06+00:00). That is
-      # midnight America/Phoenix. Pinning `swarm.cronjob.tz=America/Phoenix`
-      # makes that explicit and independent of the daemon container's env.
+      # midnight America/Phoenix = 07:00 UTC, which is exactly what
+      # `@daily` + the daemon's TZ env produces.
       #
       # NOTE the old comment here claimed 03:00 UTC. That was wrong.
       labels:
