@@ -18,15 +18,18 @@
 # passing AQUA_CORTEX_APPLICATION to the container), NOT by editing this
 # compose file.
 #
-# Networking note (verified live 2026-08-26):
+# Networking note (verified live 2026-08-26, updated 2026-12-15):
 # - docker-tools_meilisearch is on the `traefik_proxy` overlay (NOT a
 #   `docker-tools` overlay — that stack namespace has no overlay network
 #   of its own). Meili is reached via the Traefik-fronted hostname
 #   `https://meili.loc.wallacearizona.us`, which is the only stable URL
 #   regardless of where the indexer task lands.
-# - llamacpp_llama-server is on Swarm's `host` predefined network. Its
-#   port 18080 binds to the host IP directly. Cross-overlay DNS does NOT
-#   resolve it. Use the Traefik-fronted `https://llama.loc.wallacearizona.us`.
+# - llamacpp_llama-embedder is on Swarm's `host` predefined network. Its
+#   port 18081 binds to the host IP directly. Cross-overlay DNS does NOT
+#   resolve it. Use the Traefik-fronted `https://embed.loc.wallacearizona.us`.
+#   (2026-12-15, kanban t_aa2a0184: the old `llamacpp_llama-server` on
+#   port 18080 was removed in the llamacpp reclaim on 2026-12-07, and
+#   llama.loc is now a chat-only router with no --embeddings support.)
 ---
 version: "3.8"
 
@@ -48,6 +51,13 @@ services:
     # Dockerfile + capture the resulting digest from `docker images --digests`,
     # then update the `image:` reference below.
     #
+    # 2026-12-15 (kanban t_aa2a0184): the 2026-12-15 repoint from
+    # llama.loc/3584-dim to embed.loc/1536-dim did NOT need an image
+    # rebuild — LLAMA_URL / LLAMA_MODEL / EMBED_DIM are read from the
+    # environment at runtime and win over the baked-in aqua_cortex.toml
+    # (cortex/config.py:62-80). The same digest serves both. A rebuild is
+    # only needed if cortex/ code itself changes.
+    #
     # 2026-09-10 (kanban t_c89314ab): removed the bogus `image_digest:` key —
     # it is NOT part of the Compose spec and `docker stack deploy` hard-fails
     # with "Additional property image_digest is not allowed". The @sha256
@@ -62,14 +72,30 @@ services:
       # inside the container (cortex/embedder.py + cortex/meili.py both
       # use httpx.AsyncClient(verify=False)); switch to verify=True if
       # you ever ship a production CA into the image.
-      LLAMA_URL: "https://llama.loc.wallacearizona.us"
-      # 2026-09-10 (kanban t_29c21e9e): the llama.cpp server on the home
-      # swarm only has `qwen2.5-7b-instruct-q4_k_m.gguf` loaded and
-      # returns 3584-dim regardless of model name. Update both
-      # LLAMA_MODEL and EMBED_DIM together if Ultron swaps the loaded
-      # model. See aqua_cortex.toml for the matching defaults.
-      LLAMA_MODEL: "qwen2.5-7b-instruct-q4_k_m.gguf"
-      EMBED_DIM: "3584"
+      LLAMA_URL: "https://embed.loc.wallacearizona.us"
+      # 2026-12-15 (kanban t_aa2a0184): the embedding backend moved from
+      # llama.loc to embed.loc, and the dimension with it.
+      #
+      # llama.loc can no longer serve embeddings in any form:
+      #   1. `llamacpp_llama-server` (the 3584-dim source, port 18080) was
+      #      removed by the llamacpp reclaim on 2026-12-07 (kanban
+      #      t_5cfcfcca / t_46532e4b).
+      #   2. The 2026-12-15 router cutover put a chat-only llama.cpp
+      #      router on llama.loc, started WITHOUT `--embeddings` —
+      #      POST /v1/embeddings answers HTTP 501 "This server does not
+      #      support embeddings".
+      #
+      # The surviving embedder is `llamacpp_llama-embedder` (embed.loc,
+      # port 18081, on ironman). It serves exactly one model,
+      # Qwen2.5-1.5B-Instruct-Q4_K_M.gguf, and returns 1536-dim vectors
+      # (verified 2026-12-15: dim=1536, L2 norm 1.0).
+      #
+      # Update LLAMA_MODEL and EMBED_DIM together if Ultron swaps the
+      # loaded model on the embedder. See aqua_cortex.toml for the
+      # matching defaults. The env vars win over the TOML at runtime
+      # (cortex/config.py:62-80), so this repoint needs no image rebuild.
+      LLAMA_MODEL: "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+      EMBED_DIM: "1536"
       MEILI_URL: "https://meili.loc.wallacearizona.us"
       MEILI_INDEX: "aqua_cortex"
       MEILI_KEY_FILE: "/run/secrets/meili_master_key"
