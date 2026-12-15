@@ -62,7 +62,21 @@ services:
     # it is NOT part of the Compose spec and `docker stack deploy` hard-fails
     # with "Additional property image_digest is not allowed". The @sha256
     # suffix on `image:` is already the digest pin; a second key is redundant.
-    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:d2187d4a96c3c5d9ee7aa71af66da7c365c0526f8297c7bbd3a95e58a280458f
+    # 2026-12-15 (kanban t_4a8e1403): REBUILT for the real-token-budget fix
+    # (PR #7, merge commit ca03391e68ee45ed02a7080de123f358bf103ee7). The
+    # previous digest (d2187d4a...) still shipped the old
+    # `estimate_tokens() = max(1, len(text) // 4)` estimator in cortex/chunker.py,
+    # which undercounted dense Markdown by up to 3x and let 3 of 377 chunks
+    # exceed the embedder's 512-token physical limit -- they were skipped while
+    # the run still reported success.
+    #
+    # This digest was built from ca03391 and pushed to the internal registry by
+    # ultron@wolverine; `docker push` reported it as the manifest-list digest.
+    # It replaces d2187d4a96c3c5d9ee7aa71af66da7c365c0526f8297c7bbd3a95e58a280458f.
+    #
+    # The refactor changed cortex/ code, so the image HAD to be rebuilt --
+    # the LLAMA_URL/EMBED_DIM env-var shortcut does not apply to a code change.
+    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:cd2746d903b10c7ea6ae39850a58674273f51cfbdf3da94cf6f18235cd0c31dc
     networks:
       - traefik_proxy
     environment:
