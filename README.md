@@ -226,10 +226,16 @@ The trigger then calls the linker **once** and records the result under a
 per-run idempotency key (`sha256(task_id | started_at)`), so re-triggering
 the same run is a no-op.
 
-**Attribution.** The marker's `indexed_at` must fall inside the run's
-window (minus a 30-minute skew allowance). A marker left over from an
-earlier day is refused rather than misattributed. Embedding HTTP 200 lines
-are **not** completion evidence — they prove activity, not completion.
+**Attribution.** The observer writes one sidecar at
+`$AQUA_CORTEX_ATTRIBUTION_DIR/<task_id>.json`. The runner requires the
+sidecar's task id, start/finish times, success and exit code to match the
+completion signal; it also requires the sidecar's marker path and
+`indexed_at` to match the current marker, with `indexed_at` inside that
+exact task window. The sidecar's `new_during_run` flag is retained for audit,
+but is not a gate because the indexer overwrites its date-named marker in
+place. Missing, stale, mismatched, or out-of-window markers are refused.
+Embedding HTTP 200 lines are **not** completion evidence — they prove
+activity, not completion.
 
 The marker's `docs=` count is deliberately **not** compared against the
 live index count. `docs=` is what *that run* upserted; the index count is
@@ -258,8 +264,9 @@ result, so a configuration failure is machine-readable, not a traceback).
 
 | Variable | Purpose |
 |----------|---------|
-| `AQUA_CORTEX_SIGNAL_FILE` | Completion-signal JSON written by the approved constrained observer (`task_id`, `started_at`, `success`, optional `finished_at`/`exit_code`) |
+| `AQUA_CORTEX_SIGNAL_FILE` | Completion-signal JSON written by the approved constrained observer; requires `task_id`, `started_at`, `finished_at`, `success=true`, and `exit_code=0` for enrichment |
 | `AQUA_CORTEX_MARKER_DIR` | Where the indexer's `success_*` markers live |
+| `AQUA_CORTEX_ATTRIBUTION_DIR` | Observer sidecars named `<task_id>.json`, including the exact marker path/time and whether it appeared during that task; defaults to `<marker_dir>/attribution` |
 | `AQUA_CORTEX_STATE_DIR` | Idempotency ledger directory |
 | `AQUA_CORTEX_SWARM_FILE` | **Required** read-only aqua-swarm snapshot (JSON) |
 | `AQUA_CORTEX_KANBAN_DB` | Read-only kanban SQLite snapshot (default board `aquabutler`) |

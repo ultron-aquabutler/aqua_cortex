@@ -30,7 +30,7 @@ page and reflected in the blocks below:**
 | `AQUA_CORTEX_LINKER_KEY_FILE` was documented as "unset → falls back to `MEILI_KEY_FILE`" | The runner now **requires** an index-scoped key and refuses to fall back to the indexer's master key (which is scoped to all indexes and all actions) |
 | The kanban DB was documented without noting its mixed timestamp units | The live board stores some timestamps in **milliseconds**; the reader normalises seconds/milliseconds before comparing or converting them |
 | A malformed config escaped as a raw traceback with exit 1 | A malformed or unreadable config is `configuration_failed` / exit 3, and the CLI always prints a JSON result |
-| The page claimed "22 new tests" / "42 total green" | Corrected to 35 new tests / 54 total green |
+| The page claimed "22 new tests" / "42 total green" | Corrected to 42 new tests / 61 total green after exact run-attribution coverage |
 | The page claimed "seven gating checks" | Corrected to six — the count gate is gone |
 
 ---
@@ -89,8 +89,10 @@ POST-INDEX ENRICHMENT (NOT DEPLOYED — code only, kanban t_155197d1)
   │                        completion_signal.json (task_id, started_at,
   │                        success, exit_code). The runner itself has
   │                        NO Docker socket and NO Swarm credential.
-  ├─ success marker     <- /var/lib/aqua_cortex/success_<YYYY-MM-DD>
-  │                        (must be attributable to the SAME run)
+  ├─ success marker     <- `/var/lib/aqua_cortex/success_*`
+  │                        + per-task observer sidecar (`attribution/<task_id>.json`)
+  │                        must name that exact marker path/time and confirm
+  │                        it appeared during the same successful task run
   ├─ aqua-swarm snapshot <- read-only JSON (AQUA_CORTEX_SWARM_FILE)
   ├─ kanban DB snapshot <- read-only SQLite (AQUA_CORTEX_KANBAN_DB)
   ├─ git checkout        <- read-only (AQUA_CORTEX_REPO)
@@ -136,13 +138,16 @@ The runner refuses to do anything unless every gate passes:
 | The marker is attributable to this run | `marker_not_attributable` | the marker predates the run, or carries no `indexed_at` to correlate it |
 | (all gates passed) | `enriched` / `already_enriched` | the linker ran once, or this run was already enriched |
 
-**Attribution rule.** The marker must be *written by the same run* that the
-completion signal describes. The current marker format carries
-`indexed_at=<ISO-8601>` but **no task identity**, so the runner correlates
-by **time window**: the marker's `indexed_at` must fall at or after the
-run's `started_at` (minus a 30-minute skew allowance) and within the
-maximum marker age (12 h default). A marker left over from an earlier day
-is therefore refused rather than misattributed.
+**Attribution rule.** The observer writes one sidecar at
+`$AQUA_CORTEX_ATTRIBUTION_DIR/<task_id>.json`, including the exact marker
+path and parsed `indexed_at`. The runner requires the sidecar's task id,
+start/finish times, success, and exit code to match the completion signal;
+the marker path and timestamp must match the current marker, and
+`indexed_at` must fall **inside** that task's start/finish window. This is
+not a 30-minute timestamp-only correlation. The observer's
+`new_during_run` flag is retained for audit but is not a gate because the
+indexer overwrites its date-named marker in place. A missing sidecar, a
+mismatched marker, or a marker outside the exact run window is refused.
 
 **Embedding HTTP 200 lines are never completion evidence.** They prove
 activity, not completion. The runner trusts only the completion signal's
@@ -193,7 +198,8 @@ touches none of them.
 
 | Variable | Value | Source |
 |----------|-------|--------|
-| `AQUA_CORTEX_SIGNAL_FILE` | `/var/lib/aqua_cortex/completion_signal.json` | Written by the **approved constrained observer**. Must contain `task_id`, `started_at` (ISO-8601), `success` (bool), and optionally `finished_at`, `exit_code` |
+| `AQUA_CORTEX_SIGNAL_FILE` | `/var/lib/aqua_cortex/signal/completion_signal.json` | Written by the **approved constrained observer**. Enrichment requires `task_id`, `started_at`, `finished_at`, `success=true`, and `exit_code=0` |
+| `AQUA_CORTEX_ATTRIBUTION_DIR` | `/var/lib/aqua_cortex/attribution` | Per-task observer sidecars (`<task_id>.json`) bind signal identity to the exact marker path/time |
 | `AQUA_CORTEX_MARKER_DIR` | `/var/lib/aqua_cortex` | Shared with the indexer's `AQUA_CORTEX_MARKER_DIR` |
 | `AQUA_CORTEX_STATE_DIR` | `/var/lib/aqua_cortex/state` | Idempotency ledger — one JSON record per run key |
 | `AQUA_CORTEX_SWARM_FILE` | *(required)* | Read-only aqua-swarm service snapshot (JSON). **There is no Docker-socket fallback** — the runner refuses without it |
@@ -209,8 +215,7 @@ The runner shares `cortex/config.py` with the indexer, so `MEILI_URL`,
 | Knob | Default | Meaning |
 |------|---------|---------|
 | `max_signal_age` | 12 h | A completion signal older than this is refused — the indexer runs daily, so an older signal describes an index we would be enriching against stale |
-| `max_marker_age` | 12 h | A marker older than this is refused as unattributable |
-| `marker_skew` | 30 min | Tolerated skew between the marker's `indexed_at` and the run window |
+| `max_marker_age` | 12 h | A marker older than this is refused as a stale input; exact attribution still requires the timestamp to fall inside the signal's task window |
 
 The marker's `docs=` count is deliberately **not** compared against the live
 index count. `docs=` is what *that run* upserted; the index count is its
@@ -249,7 +254,7 @@ exits non-zero.
 | `index_not_successful` | 2 | The index run itself failed | Fix the index run; see the exit-code map above |
 | `stale_completion_signal` | 2 | The signal is older than 12 h | Usually a stale signal file left over from a previous day |
 | `no_marker` | 2 | No `success_*` marker for the run | The index run did not complete, or its marker went missing |
-| `marker_not_attributable` | 2 | The marker predates the run, is too old, or has no `indexed_at` | **Do not** attribute an old marker to a new run. Check the marker's `indexed_at` against the run's `started_at` |
+| `marker_not_attributable` | 2 | The task sidecar is missing/mismatched, or the exact marker path/time does not match the successful task window | **Do not** relax to a timestamp-only skew. Check the observer sidecar for this task and compare its task id, start/finish, marker path, and `indexed_at` with the marker file |
 | `configuration_failed` | 3 | A required input is missing or unreadable — including a malformed config | Check `AQUA_CORTEX_SWARM_FILE`, `AQUA_CORTEX_KANBAN_DB`, `AQUA_CORTEX_REPO`, `AQUA_CORTEX_LINKER_KEY_FILE`. The CLI always prints a JSON result, so a configuration failure is machine-readable, not a traceback |
 | `linker_failed` | 1 | The enrichment ran and failed | The index is fine — **retry the enrichment alone**, without re-running the indexer |
 | `already_enriched` | 0 | This run was already enriched | Nothing to do; this is the idempotency path |
@@ -282,17 +287,20 @@ happen at runtime — that is the pending state, not a regression.
 | Aqua1..Aqua6 | Proxmox LXC nodes | Aqua VLAN (10.0.25.0/24) | Host nodes for indexer |
 | Aqua managers | Proxmox LXC nodes | Aqua VLAN | Host nodes for warmup_gate |
 
-### Phase 2 post-index enrichment (not yet provisioned)
+### Phase 2 post-index enrichment (provisioned, plan-only)
 
 | Dependency | Type | Location | Purpose | Status |
 |------------|------|----------|---------|--------|
-| Approved constrained observer | Process | *(TBD — Ultron)* | Establishes the index task's terminal state + exit code and writes `completion_signal.json`. The runner holds **no** Docker socket and **no** Swarm credential | **TBD — Ultron** |
-| aqua-swarm service snapshot | JSON file | *(TBD — path)* | `live_state` + `linked_services` source. Read-only; replaces the Docker-context path | **TBD — Ultron** |
-| kanban DB snapshot | SQLite file | `~/.hermes/kanban/boards/aquabutler/kanban.db` | `linked_cards` source. Read-only. Timestamps in this DB are stored in **mixed units** (UNIX seconds *and* milliseconds), so the reader normalises them before comparing or converting | exists |
-| `AquaButler-Server` checkout | git repo | `~/AquaButler-Server` | `linked_commits` source. Read-only | exists |
-| Index-scoped Meilisearch key | API key | *(TBD — issued)* | Write access limited to the `aqua_cortex` index; **separate** from the indexer's master key | **TBD — Ultron** |
+| Constrained observer + filtered Docker-event proxy | Host processes | ironman; signal `/var/lib/aqua_cortex/signal/completion_signal.json`; sidecars `/var/lib/aqua_cortex/attribution/<task_id>.json` | Captures one service task's terminal state and exit code; sidecar binds task identity to exact marker path/time. No Docker socket in the runner | provisioned; production marker not exercised |
+| Aqua-swarm service snapshot | JSON file | `/var/lib/aqua_cortex/inputs/swarm_state.json` | `live_state` + `linked_services` source. Read-only snapshot | provisioned |
+| Kanban DB snapshot | SQLite file | `/var/lib/aqua_cortex/inputs/kanban.db` | `linked_cards` source. Read-only `aquabutler` copy; mixed-unit timestamps normalized in the copy | provisioned; 83 recent cards load |
+| `AquaButler-Server` checkout | git repo | `/var/lib/aqua_cortex/repo/AquaButler-Server` | `linked_commits` source. Read-only | provisioned |
+| Index-scoped Meilisearch key | API key file | `/var/lib/aqua_cortex/keys/linker_key` | Write access limited to the `aqua_cortex` index; separate from the indexer's master key | provisioned; scope probe passed |
+| Plan-only runner timer | systemd timer/service | ironman, every 15 minutes | Exercises the real providers with a recording writer; never enables the production CLI writer | active; 25/25 checks passed; index remained 374 docs before/after |
 | `links` index | Meilisearch index | `meili.loc.wallacearizona.us` | A **separate** system — the enrichment must never touch it | untouched by design |
 | ChromaDB collection `17a20333-…` | ChromaDB | `chromadb.loc.wallacearizona.us` | A **separate** 1536-dim system — the enrichment must never point at it | untouched by design |
+
+**Production status:** PR #6 is still open; the production CLI writer is disabled. No production indexer run was triggered, so a fresh run-correlated marker has not been demonstrated. Do not equate the plan-only harness or successful embedding logs with live enrichment.
 ```
 
 ---

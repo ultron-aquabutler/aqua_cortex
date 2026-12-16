@@ -167,12 +167,14 @@ class CompletionSignal:
         if not isinstance(success, bool):
             raise ValueError("completion signal requires a boolean 'success'")
         exit_code = payload.get("exit_code")
+        if exit_code is not None and type(exit_code) is not int:
+            raise ValueError("completion signal 'exit_code' must be an integer")
         return cls(
             task_id=str(payload["task_id"]),
             started_at=started,
             success=success,
             finished_at=finished,
-            exit_code=int(exit_code) if isinstance(exit_code, int) else None,
+            exit_code=exit_code,
             source=str(payload.get("source") or ""),
         )
 
@@ -230,6 +232,58 @@ class MarkerInfo:
         )
 
 
+@dataclass(frozen=True)
+class MarkerAttribution:
+    """Observer evidence tying one marker file to one completed task."""
+
+    task_id: str
+    started_at: datetime
+    finished_at: datetime
+    success: bool
+    exit_code: int
+    marker_path: Path
+    marker_indexed_at: datetime
+    marker_new_during_run: bool
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "MarkerAttribution":
+        marker = payload.get("marker")
+        if not isinstance(marker, dict):
+            raise ValueError("attribution requires a marker object")
+        task_id = payload.get("task_id")
+        started_at = _parse_ts(payload.get("started_at"))
+        finished_at = _parse_ts(payload.get("finished_at"))
+        success = payload.get("success")
+        exit_code = payload.get("exit_code")
+        marker_path = marker.get("path")
+        marker_indexed_at = _parse_ts(marker.get("indexed_at"))
+        marker_new_during_run = marker.get("new_during_run")
+        if not isinstance(task_id, str) or not task_id:
+            raise ValueError("attribution requires task_id")
+        if started_at is None or finished_at is None:
+            raise ValueError("attribution requires started_at and finished_at")
+        if not isinstance(success, bool):
+            raise ValueError("attribution requires boolean success")
+        if type(exit_code) is not int:
+            raise ValueError("attribution requires integer exit_code")
+        if not isinstance(marker_path, str) or not marker_path:
+            raise ValueError("attribution requires marker.path")
+        if marker_indexed_at is None:
+            raise ValueError("attribution requires marker.indexed_at")
+        if not isinstance(marker_new_during_run, bool):
+            raise ValueError("attribution requires marker.new_during_run")
+        return cls(
+            task_id=task_id,
+            started_at=started_at,
+            finished_at=finished_at,
+            success=success,
+            exit_code=exit_code,
+            marker_path=Path(marker_path),
+            marker_indexed_at=marker_indexed_at,
+            marker_new_during_run=marker_new_during_run,
+        )
+
+
 @dataclass
 class EnrichmentResult:
     """The trigger's verdict, including why."""
@@ -280,6 +334,15 @@ class MarkerProvider(Protocol):
     def latest_marker(self) -> MarkerInfo | None:
         """Return the most recent success marker, or ``None``."""
         ...
+        ...
+
+
+@runtime_checkable
+class MarkerAttributionProvider(Protocol):
+    """Supplies observer evidence for the signal's exact marker file."""
+
+    def attribution_for(self, signal: CompletionSignal) -> MarkerAttribution | None:
+        """Return the run-specific attribution sidecar, or ``None``."""
         ...
 
 
@@ -384,6 +447,40 @@ class FileCompletionSignalProvider:
             log.warning("completion signal %s invalid: %s", self.path, exc)
             return None
         return signal
+
+
+class FileMarkerAttributionProvider:
+    """Read the observer's per-task marker attribution sidecar."""
+
+    def __init__(self, attribution_dir: str | os.PathLike[str]):
+        self.attribution_dir = Path(attribution_dir)
+
+    @staticmethod
+    def _filename(task_id: str) -> str:
+        safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in task_id)
+        return f"{safe}.json"
+
+    def attribution_for(self, signal: CompletionSignal) -> MarkerAttribution | None:
+        path = self.attribution_dir / self._filename(signal.task_id)
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            log.warning("marker attribution %s unreadable: %s", path, exc)
+            return None
+        if not isinstance(payload, dict):
+            log.warning("marker attribution %s is not a JSON object", path)
+            return None
+        try:
+            attribution = MarkerAttribution.from_dict(payload)
+        except ValueError as exc:
+            log.warning("marker attribution %s invalid: %s", path, exc)
+            return None
+        if attribution.task_id != signal.task_id:
+            log.warning(
+                "marker attribution %s task_id does not match signal task_id", path
+            )
+            return None
+        return attribution
 
 
 class DirectoryMarkerProvider:
@@ -542,11 +639,6 @@ class TriggerConfig:
     #: different run than the completion signal.
     max_marker_age: timedelta = timedelta(hours=12)
 
-    #: Tolerated skew between the marker's ``indexed_at`` and the signal's
-    #: window.  The marker is written at the very end of a run, so it is
-    #: normally *after* ``started_at`` and at or after ``finished_at``.
-    marker_skew: timedelta = timedelta(minutes=30)
-
 
 class PostIndexTrigger:
     """Decide whether a successful index run should be enriched.
@@ -561,6 +653,7 @@ class PostIndexTrigger:
         *,
         signal_provider: CompletionSignalProvider,
         marker_provider: MarkerProvider,
+        attribution_provider: MarkerAttributionProvider | None = None,
         ledger: CompletionLedger,
         linker: Any,
         config: TriggerConfig | None = None,
@@ -568,6 +661,7 @@ class PostIndexTrigger:
     ) -> None:
         self.signal_provider = signal_provider
         self.marker_provider = marker_provider
+        self.attribution_provider = attribution_provider
         self.ledger = ledger
         self.linker = linker
         self.config = config or TriggerConfig()
@@ -582,11 +676,17 @@ class PostIndexTrigger:
                 Outcome.NO_COMPLETION_SIGNAL,
                 "no completion signal available",
             )
-        if not signal.success:
+        if (
+            not signal.success
+            or signal.exit_code != 0
+            or signal.finished_at is None
+            or signal.finished_at < signal.started_at
+        ):
             return EnrichmentResult(
                 Outcome.INDEX_NOT_SUCCESSFUL,
-                f"index run {signal.task_id} did not succeed "
-                f"(exit_code={signal.exit_code})",
+                f"index run {signal.task_id} lacks terminal success evidence "
+                f"(success={signal.success}, exit_code={signal.exit_code}, "
+                f"finished_at={signal.finished_at})",
                 run_key=signal.run_key,
                 task_id=signal.task_id,
             )
@@ -605,8 +705,9 @@ class PostIndexTrigger:
         self,
         signal: CompletionSignal,
         marker: MarkerInfo | None,
+        attribution: MarkerAttribution | None,
     ) -> EnrichmentResult | None:
-        """Return a gate result to short-circuit, or ``None`` to proceed."""
+        """Require exact sidecar/task/marker agreement before time checks."""
         if marker is None:
             return EnrichmentResult(
                 Outcome.NO_MARKER,
@@ -615,14 +716,49 @@ class PostIndexTrigger:
                 task_id=signal.task_id,
             )
 
-        # The marker must be attributable to *this* run.  We require the
-        # marker's own timestamp to fall inside the run's window: at or
-        # after the run started, and no earlier than the allowed skew
-        # before it.  A marker older than the run belongs to an earlier
-        # run and is refused.
+        def refuse(detail: str) -> EnrichmentResult:
+            return EnrichmentResult(
+                Outcome.MARKER_NOT_ATTRIBUTABLE,
+                detail,
+                run_key=signal.run_key,
+                task_id=signal.task_id,
+            )
+
+        if attribution is None:
+            return refuse(
+                f"no observer attribution sidecar for task {signal.task_id}"
+            )
+        if (
+            attribution.task_id != signal.task_id
+            or attribution.started_at != signal.started_at
+            or attribution.finished_at != signal.finished_at
+            or not attribution.success
+            or attribution.exit_code != 0
+        ):
+            return refuse(
+                f"observer attribution does not match successful signal for "
+                f"task {signal.task_id}"
+            )
+        if attribution.marker_path.resolve() != marker.path.resolve():
+            return refuse(
+                f"observer marker path {attribution.marker_path} does not match "
+                f"current marker {marker.path}"
+            )
+        if (
+            marker.indexed_at is None
+            or attribution.marker_indexed_at != marker.indexed_at
+        ):
+            return refuse(
+                f"observer marker timestamp does not match current marker "
+                f"{marker.path.name}"
+            )
+
+        # The task-specific sidecar binds the exact marker path/timestamp to
+        # the observer's terminal run. The marker time must itself fall
+        # inside that run; the sidecar's name-based new_during_run flag is
+        # audit detail because a date marker may be overwritten in place.
         if marker.indexed_at is not None:
-            earliest = signal.started_at - self.config.marker_skew
-            if marker.indexed_at < earliest:
+            if marker.indexed_at < signal.started_at:
                 return EnrichmentResult(
                     Outcome.MARKER_NOT_ATTRIBUTABLE,
                     f"marker {marker.path.name} was written at "
@@ -632,11 +768,11 @@ class PostIndexTrigger:
                     run_key=signal.run_key,
                     task_id=signal.task_id,
                 )
-            if signal.finished_at is not None and marker.indexed_at < signal.finished_at - self.config.marker_skew:
+            if signal.finished_at is not None and marker.indexed_at > signal.finished_at:
                 return EnrichmentResult(
                     Outcome.MARKER_NOT_ATTRIBUTABLE,
-                    f"marker {marker.path.name} predates the completion of "
-                    f"run {signal.task_id}",
+                    f"marker {marker.path.name} was written after run "
+                    f"{signal.task_id} finished",
                     run_key=signal.run_key,
                     task_id=signal.task_id,
                 )
@@ -689,7 +825,12 @@ class PostIndexTrigger:
         assert signal is not None  # narrowed by the gate above
 
         marker = self.marker_provider.latest_marker()
-        gated = self._marker_gate(signal, marker)
+        attribution = (
+            self.attribution_provider.attribution_for(signal)
+            if self.attribution_provider is not None
+            else None
+        )
+        gated = self._marker_gate(signal, marker, attribution)
         if gated is not None:
             log.info("post-index gate: %s (%s)", gated.outcome.value, gated.detail)
             return gated

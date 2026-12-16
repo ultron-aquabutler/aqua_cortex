@@ -20,6 +20,8 @@ indexer knobs):
                                    (default /var/lib/aqua_cortex/completion_signal.json)
     AQUA_CORTEX_MARKER_DIR         directory holding success_* markers
                                    (default /var/lib/aqua_cortex)
+    AQUA_CORTEX_ATTRIBUTION_DIR    per-task observer attribution sidecars
+                                   (default /var/lib/aqua_cortex/attribution)
     AQUA_CORTEX_STATE_DIR          directory for the idempotency ledger
                                    (default /var/lib/aqua_cortex/state)
     AQUA_CORTEX_SWARM_FILE         read-only aqua-swarm service snapshot (JSON)
@@ -58,6 +60,7 @@ from cortex.post_index import (
     DirectoryMarkerProvider,
     EnrichmentResult,
     FileCompletionSignalProvider,
+    FileMarkerAttributionProvider,
     GitSnapshotProvider,
     KanbanSnapshotProvider,
     LinkerUnconfiguredError,
@@ -282,6 +285,9 @@ def _default_repo_path() -> Path:
 def _build_trigger(cfg: IndexerConfig) -> PostIndexTrigger:
     """Wire the production providers around the trigger."""
     marker_dir = os.environ.get("AQUA_CORTEX_MARKER_DIR", "/var/lib/aqua_cortex")
+    attribution_dir = os.environ.get(
+        "AQUA_CORTEX_ATTRIBUTION_DIR", str(Path(marker_dir) / "attribution")
+    )
     state_dir = os.environ.get(
         "AQUA_CORTEX_STATE_DIR", str(Path(marker_dir) / "state")
     )
@@ -305,6 +311,7 @@ def _build_trigger(cfg: IndexerConfig) -> PostIndexTrigger:
     return PostIndexTrigger(
         signal_provider=FileCompletionSignalProvider(signal_file),
         marker_provider=DirectoryMarkerProvider(marker_dir),
+        attribution_provider=FileMarkerAttributionProvider(attribution_dir),
         ledger=CompletionLedger(state_dir),
         linker=linker,
         config=TriggerConfig(),

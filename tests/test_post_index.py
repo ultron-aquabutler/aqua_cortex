@@ -23,6 +23,7 @@ import json
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -33,7 +34,9 @@ from cortex.post_index import (
     CompletionSignal,
     DirectoryMarkerProvider,
     FileCompletionSignalProvider,
+    FileMarkerAttributionProvider,
     LinkerUnconfiguredError,
+    MarkerAttribution,
     MarkerInfo,
     Outcome,
     PostIndexTrigger,
@@ -114,6 +117,34 @@ def _marker(
     )
 
 
+def _attribution(
+    signal: CompletionSignal | None,
+    marker: MarkerInfo | None,
+    *,
+    new_during_run: bool = True,
+) -> MarkerAttribution | None:
+    if signal is None or marker is None or signal.finished_at is None or marker.indexed_at is None:
+        return None
+    return MarkerAttribution(
+        task_id=signal.task_id,
+        started_at=signal.started_at,
+        finished_at=signal.finished_at,
+        success=signal.success,
+        exit_code=signal.exit_code if signal.exit_code is not None else -1,
+        marker_path=marker.path,
+        marker_indexed_at=marker.indexed_at,
+        marker_new_during_run=new_during_run,
+    )
+
+
+class _StubAttributionProvider:
+    def __init__(self, attribution: MarkerAttribution | None):
+        self._attribution = attribution
+
+    def attribution_for(self, signal: CompletionSignal) -> MarkerAttribution | None:
+        return self._attribution
+
+
 class _TriggerTestBase(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -128,11 +159,17 @@ class _TriggerTestBase(unittest.TestCase):
         linker: _StubLinker | None = None,
         config: TriggerConfig | None = None,
         ledger: CompletionLedger | None = None,
+        attribution: MarkerAttribution | None = None,
+        auto_attribution: bool = True,
     ) -> tuple[PostIndexTrigger, _StubLinker]:
         linker = linker or _StubLinker()
+        selected_attribution = attribution
+        if selected_attribution is None and auto_attribution:
+            selected_attribution = _attribution(signal, marker)
         trigger = PostIndexTrigger(
             signal_provider=_StubSignalProvider(signal),
             marker_provider=_StubMarkerProvider(marker),
+            attribution_provider=_StubAttributionProvider(selected_attribution),
             ledger=ledger or CompletionLedger(self.state_dir),
             linker=linker,
             config=config,
@@ -178,6 +215,17 @@ class TestSuccessGating(_TriggerTestBase):
         self.assertNotEqual(result.outcome, Outcome.LINKER_FAILED)
         self.assertEqual(linker.calls, 0)
 
+    def test_success_requires_terminal_zero_exit_evidence(self) -> None:
+        for signal in (
+            _signal(exit_code=None),
+            _signal(finished_at=None),
+        ):
+            with self.subTest(signal=signal):
+                trigger, linker = self.make_trigger(signal=signal, marker=_marker())
+                result = trigger.run()
+                self.assertEqual(result.outcome, Outcome.INDEX_NOT_SUCCESSFUL)
+                self.assertEqual(linker.calls, 0)
+
     def test_stale_signal_is_refused(self) -> None:
         stale_start = NOW - timedelta(days=2)
         trigger, linker = self.make_trigger(
@@ -196,6 +244,45 @@ class TestSuccessGating(_TriggerTestBase):
 
 
 class TestMarkerGating(_TriggerTestBase):
+    def test_time_window_without_run_specific_attribution_is_refused(self) -> None:
+        trigger, linker = self.make_trigger(
+            signal=_signal(), marker=_marker(), auto_attribution=False
+        )
+        result = trigger.run()
+        self.assertEqual(result.outcome, Outcome.MARKER_NOT_ATTRIBUTABLE)
+        self.assertEqual(linker.calls, 0)
+
+    def test_sidecar_must_match_task_and_marker_identity(self) -> None:
+        signal = _signal()
+        marker = _marker()
+        attribution = _attribution(signal, marker)
+        assert attribution is not None
+        mismatches = (
+            replace(attribution, task_id="other-task"),
+            replace(attribution, started_at=RUN_START - timedelta(seconds=1)),
+            replace(attribution, marker_path=Path("/var/lib/aqua_cortex/other")),
+            replace(attribution, marker_indexed_at=RUN_FINISH - timedelta(seconds=1)),
+        )
+        for mismatch in mismatches:
+            with self.subTest(mismatch=mismatch):
+                trigger, linker = self.make_trigger(
+                    signal=signal, marker=marker, attribution=mismatch
+                )
+                result = trigger.run()
+                self.assertEqual(result.outcome, Outcome.MARKER_NOT_ATTRIBUTABLE)
+                self.assertEqual(linker.calls, 0)
+
+    def test_same_day_marker_overwrite_is_attributed_by_task_sidecar(self) -> None:
+        signal = _signal()
+        marker = _marker(path="/var/lib/aqua_cortex/success_2026-12-15")
+        attribution = _attribution(signal, marker, new_during_run=False)
+        trigger, linker = self.make_trigger(
+            signal=signal, marker=marker, attribution=attribution
+        )
+        result = trigger.run()
+        self.assertEqual(result.outcome, Outcome.ENRICHED)
+        self.assertEqual(linker.calls, 1)
+
     def test_missing_marker_is_refused(self) -> None:
         trigger, linker = self.make_trigger(signal=_signal(), marker=None)
         result = trigger.run()
@@ -448,9 +535,70 @@ class TestProviders(_TriggerTestBase):
         provider = FileCompletionSignalProvider(path)
         self.assertIsNone(provider.latest_signal())
 
+    def test_completion_signal_rejects_boolean_exit_code(self) -> None:
+        with self.assertRaises(ValueError):
+            CompletionSignal.from_dict(
+                {
+                    "task_id": "task-xyz",
+                    "started_at": RUN_START.isoformat(),
+                    "finished_at": RUN_FINISH.isoformat(),
+                    "success": True,
+                    "exit_code": False,
+                }
+            )
+
     def test_file_signal_provider_missing_file_is_none(self) -> None:
         provider = FileCompletionSignalProvider(Path(self._tmp.name) / "nope.json")
         self.assertIsNone(provider.latest_signal())
+
+    def test_file_attribution_provider_reads_observer_sidecar(self) -> None:
+        attribution_dir = Path(self._tmp.name) / "attribution"
+        attribution_dir.mkdir()
+        marker_path = "/var/lib/aqua_cortex/success_2026-12-15"
+        payload = {
+            "task_id": "task-xyz",
+            "started_at": RUN_START.isoformat(),
+            "finished_at": RUN_FINISH.isoformat(),
+            "success": True,
+            "exit_code": 0,
+            "marker": {
+                "path": marker_path,
+                "indexed_at": RUN_FINISH.isoformat(),
+                "new_during_run": True,
+            },
+        }
+        (attribution_dir / "task-xyz.json").write_text(
+            json.dumps(payload), encoding="utf-8"
+        )
+        provider = FileMarkerAttributionProvider(attribution_dir)
+        attribution = provider.attribution_for(_signal(task_id="task-xyz"))
+        self.assertIsNotNone(attribution)
+        assert attribution is not None
+        self.assertEqual(attribution.marker_path, Path(marker_path))
+        self.assertTrue(attribution.marker_new_during_run)
+
+    def test_file_attribution_provider_rejects_mismatched_task_id(self) -> None:
+        attribution_dir = Path(self._tmp.name) / "attribution"
+        attribution_dir.mkdir()
+        (attribution_dir / "task-xyz.json").write_text(
+            json.dumps(
+                {
+                    "task_id": "wrong-task",
+                    "started_at": RUN_START.isoformat(),
+                    "finished_at": RUN_FINISH.isoformat(),
+                    "success": True,
+                    "exit_code": 0,
+                    "marker": {
+                        "path": "/var/lib/aqua_cortex/success_2026-12-15",
+                        "indexed_at": RUN_FINISH.isoformat(),
+                        "new_during_run": True,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        provider = FileMarkerAttributionProvider(attribution_dir)
+        self.assertIsNone(provider.attribution_for(_signal(task_id="task-xyz")))
 
     def test_directory_marker_provider_picks_newest_marker(self) -> None:
         marker_dir = Path(self._tmp.name) / "markers"
