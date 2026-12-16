@@ -15,13 +15,46 @@ the same commit so a writer with vault-write access can apply it.
 **Target page:** `Homelab/10-Services/AquaButler/Services/aqua_cortex_indexer.md`
 
 **How to apply:** The edits below are exact `old_string` -> `new_string`
-pairs (one per section). Apply with `mcp__obsidian__patch_doc` (preferred)
-or with any vault writer. Each block is self-contained.
+pairs (one per section), one edit per section — apply each pair
+individually with `mcp__obsidian__patch_doc` (preferred) or with any vault
+writer. Each block is self-contained.
+
+> **Parse this file with the shipped helper — do not regex it.** The
+> `new_string` blocks contain **nested code fences** (a fenced `bash` block
+> inside a fenced block), so the naive non-greedy regex terminates at the
+> first inner fence and silently yields the WRONG `old_string` /
+> `new_string` pair. Use `wiki_payload_parse.py`, committed alongside this
+> payload — it splits on the `**old_string:**` / `**new_string:**` markers
+> instead of on fences:
+>
+> ```
+> python3 wiki_payload_parse.py wiki-aqua_cortex-aqua_cortex.t_72f2d20c.patch.md --page /path/to/aqua_cortex_indexer.md
+> ```
+>
+> The command is deliberately on ONE line: a backslash continuation inside
+> this blockquote would be read as a shell redirect.
+>
+> `--page` takes a **local file path**. The canonical page is
+> `Homelab/10-Services/AquaButler/Services/aqua_cortex_indexer.md`; fetch it
+> with the Obsidian MCP `read_doc` tool (or the LXC 116 REST `GET`) and save
+> it locally first. Omitting `--page` just lists every edit's
+> `old_string` / `new_string` without checking them against a page.
+>
+> The three older payloads
+> (`wiki-aqua_cortex-aqua_cortex.patch.md`,
+> `wiki-aqua_cortex-aqua_cortex.t_155197d1.patch.md`,
+> `wiki-aqua_cortex-aqua_cortex.t_396ab456.patch.md`) carry the same
+> nested-fence shape and need the same helper.
 
 **These edits are ALREADY APPLIED** to the live page (2026-12-16, verified by
 a REST `GET` read-back of the canonical path with a matching sha256). This
-payload is the in-repo record of the change, not a script to re-run —
-re-applying it would duplicate the observer sections.
+payload is the in-repo record of the change, not a script to re-run.
+
+> **Re-applying this payload would corrupt the page.** All 12 `new_string`
+> blocks are already present in the published page, and 8 of the 12
+> `old_string` blocks still match it exactly once. A mechanical re-apply
+> would therefore land on those 8 and **duplicate** the observer sections.
+> Treat this file as a record only.
 
 **Observer-hardening corrections (2026-12-16; kanban `t_8c793d53`, doc
 `t_72f2d20c`), also already applied to the live page and reflected in the

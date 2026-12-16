@@ -10,8 +10,35 @@ with vault-write access can apply it (librarian, or Ultron during the roll
 that includes re-mounting the vault RW for one maintenance pass).
 
 **How to apply:** The edits below are exact `old_string` -> `new_string`
-pairs (one per section). Apply with `mcp__obsidian__patch_doc` (preferred)
-or with any vault writer. Each block is self-contained.
+pairs (one per section), one edit per section. See the banner below before
+using them.
+
+> **SUPERSEDED — historical record, NOT applicable.** Every edit in this
+> file is **ORPHANED** against the current live page: the wording it targets
+> (the pre-PR #6 **3584-dim** era, before the 1536-dim repoint and the
+> 514-document rebuild) is no longer on the page, so neither the
+> `old_string` nor the `new_string` of any edit matches. Do **not** try to
+> apply this file — it is retained only as the record of what card
+> `t_29c21e9e` changed.
+>
+> The live page is maintained by the newer payloads:
+> `wiki-aqua_cortex-aqua_cortex.t_155197d1.patch.md` and
+> `wiki-aqua_cortex-aqua_cortex.t_72f2d20c.patch.md`.
+>
+> **Parse this file with the shipped helper — do not regex it.** The
+> `new_string` blocks contain nested code fences, so the naive non-greedy
+> regex terminates at the first inner fence and silently yields the WRONG
+> `old_string` / `new_string` pair:
+>
+> ```
+> python3 wiki_payload_parse.py wiki-aqua_cortex-aqua_cortex.patch.md --page /path/to/aqua_cortex_indexer.md
+> ```
+>
+> The command is deliberately on ONE line: a backslash continuation would be
+> read as a shell redirect. `--page` takes a **local file path** — fetch the
+> canonical page `Homelab/10-Services/AquaButler/Services/aqua_cortex_indexer.md`
+> with the Obsidian MCP `read_doc` tool (or the LXC 116 REST `GET`) and save
+> it locally first.
 
 ## Edit 1 — Phase 1 data flow (update step 4 + 5; add step 8)
 
