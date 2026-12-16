@@ -1,6 +1,6 @@
 """Local kanban DB reader.
 
-Reads the SQLite kanban database (single-board, default `aquabutlers`),
+Reads the SQLite kanban database (single-board, default `aquabutler`),
 extracts recent cards, builds a title-fragment index for fast lookup, and
 exposes helpers for matching chunks against cards.
 
@@ -30,6 +30,14 @@ Design choices:
   - We index the LAST 30 DAYS only, per the spec. Older cards are
     ignored — the linker is for live operational context, not archive
     search.
+
+  - Timestamps are stored in MIXED units.  The live `aquabutler` board
+    holds 425 task rows at 10-digit UNIX *seconds* and 14 rows at
+    13-digit UNIX *milliseconds* (`1788377048857` = 2026-09-02 in ms).
+    Reading a millisecond value as seconds yields year 58640 and raises
+    `ValueError` out of `datetime.fromtimestamp`.  Every timestamp is
+    therefore normalised to seconds before it is compared or converted
+    — see `_normalise_epoch` and `_to_unix_ts`.
 """
 from __future__ import annotations
 
@@ -44,9 +52,29 @@ from pathlib import Path
 log = logging.getLogger("aqua_cortex.kanban_state")
 
 
+#: The canonical board slug.  The plural `aquabutlers` board was
+#: migrated and retired on 2026-09-23 (kanban `t_566bda3e`) and no
+#: longer exists on disk.
+DEFAULT_BOARD = "aquabutler"
+
+#: Timestamps above this value cannot be UNIX seconds for any plausible
+#: date (1e11 s = year 5138), so they must be milliseconds.
+_MILLISECOND_THRESHOLD = 100_000_000_000
+
 _CARD_ID_RE = re.compile(r"\bt_[0-9a-f]{6,16}\b")
 _TOKEN_RE = re.compile(r"[a-z0-9]{3,}")
 _MIN_TITLE_TOKENS = 2  # need at least 2 tokens present in the chunk
+
+
+def default_db_path(board: str = DEFAULT_BOARD) -> Path:
+    """Resolve the canonical kanban SQLite path for ``board``.
+
+    ``~/.hermes/kanban/boards/<board>/kanban.db``.  Callers that need a
+    different board should pass one explicitly rather than relying on a
+    default that names a retired board.
+    """
+    return Path(f"~/.hermes/kanban/boards/{board}/kanban.db").expanduser()
+
 
 
 @dataclass
@@ -126,22 +154,43 @@ def _tokenize_title(title: str) -> list[str]:
     return out
 
 
+def _normalise_epoch(value: int | float) -> int:
+    """Return ``value`` as UNIX **seconds**.
+
+    The kanban DB stores timestamps in mixed units: the live
+    ``aquabutler`` board holds 425 task rows at 10-digit seconds and 14
+    rows at 13-digit milliseconds (``1788377048857`` = 2026-09-02 in
+    ms).  Reading a millisecond value as seconds gives year 58640 and
+    makes ``datetime.fromtimestamp`` raise ``ValueError``.
+
+    Anything at or above 1e11 cannot be a plausible seconds value (that
+    would be the year 5138), so it is treated as milliseconds and
+    divided down.
+    """
+    ivalue = int(value)
+    if abs(ivalue) >= _MILLISECOND_THRESHOLD:
+        return ivalue // 1000
+    return ivalue
+
+
 def _to_unix_ts(value: Any) -> int:
     """Coerce a DB value to a UNIX-seconds int.
 
     The real kanban DB stores `created_at` as an integer. Test fixtures
     may write ISO8601 strings ("2026-08-26T15:00:00+00:00"). Handle both.
-    Anything else returns 0 (filtered as out-of-window, which is the
-    safe default).
+
+    Integer values may be in seconds *or* milliseconds — see
+    `_normalise_epoch`.  Anything else returns 0 (filtered as
+    out-of-window, which is the safe default).
     """
     if isinstance(value, (int, float)):
-        return int(value)
+        return _normalise_epoch(value)
     if isinstance(value, str):
         s = value.strip()
         if not s:
             return 0
         if s.isdigit():
-            return int(s)
+            return _normalise_epoch(int(s))
         # ISO 8601 — tolerate trailing Z.
         try:
             if s.endswith("Z"):
@@ -153,6 +202,20 @@ def _to_unix_ts(value: Any) -> int:
         except ValueError:
             return 0
     return 0
+
+
+def _safe_iso(touched: int) -> str:
+    """Render a UNIX-seconds int as ISO8601 UTC, or "" if out of range."""
+    if not touched:
+        return ""
+    try:
+        return datetime.fromtimestamp(touched, tz=timezone.utc).isoformat(
+            timespec="seconds"
+        )
+    except (ValueError, OverflowError, OSError):
+        log.warning("kanban_state: timestamp %s out of range — skipped", touched)
+        return ""
+
 
 
 def load(
@@ -171,16 +234,23 @@ def load(
         lifecycle states a card can be in once it's left `todo`.
 
     Note on timestamps: the kanban DB stores `created_at` as a UNIX
-    integer (seconds), not ISO8601. We compute the cutoff as an int
-    and compare in integer space. task_events.created_at is *also*
-    stored as an integer (verified 2026-08-26 against the aquabutlers
-    board — `1787757487` = 2026-08-26 15:18 UTC). Mixing string and
-    integer comparisons in SQLite would silently exclude everything.
+    integer, but in MIXED units — the live `aquabutler` board holds both
+    10-digit seconds and 13-digit milliseconds.  Both the window
+    comparison and the per-task `MAX(created_at)` therefore normalise
+    to seconds before they are used, otherwise a millisecond row always
+    looks newer than every seconds row.
+
+    A missing DB is an error, not an empty board: returning an empty
+    index here would let the linker report success while silently
+    dropping every card link.
     """
     p = Path(db_path).expanduser()
     if not p.exists():
-        log.warning("kanban db not found at %s — returning empty index", p)
-        return KanbanIndex(cutoff=_utc_now_iso())
+        raise FileNotFoundError(
+            f"kanban DB not found at {p} — refusing to build an empty card "
+            f"index (the canonical board is '{DEFAULT_BOARD}', i.e. "
+            f"{default_db_path()})"
+        )
 
     cutoff_dt = datetime.now(timezone.utc) - timedelta(days=days)
     cutoff_int = int(cutoff_dt.timestamp())  # unix seconds (UTC)
@@ -190,24 +260,62 @@ def load(
     # Pull cards that were either created within the window OR have a
     # recent task_event touching them. We do this with a single query that
     # selects `MAX(task_events.created_at)` over events per task.
+    #
+    # Timestamps are normalised to seconds *inside* the query, because
+    # the DB holds both units (see the module docstring).  Two things
+    # break without it:
+    #   * `MAX(created_at)` compares raw values, so a millisecond row
+    #     (13 digits) always beats a seconds row (10 digits) even when
+    #     it is chronologically older — the wrong "last event" wins;
+    #   * the window comparison `>= cutoff` is against seconds, so an
+    #     old millisecond row looks recent and slips into the index.
+    # Normalising before both comparisons makes the window correct for
+    # the mixed population.  Rows whose unit is not an integer (the
+    # ISO8601 strings used by test fixtures) pass through unchanged.
+    placeholders = ",".join(f":status_{i}" for i in range(len(statuses)))
     sql = f"""
-        WITH recent_events AS (
-          SELECT task_id, MAX(created_at) AS last_event
+        WITH normalised_events AS (
+          SELECT
+            task_id,
+            MAX(
+              CASE WHEN typeof(created_at) = 'integer'
+                        AND created_at >= :ms_threshold
+                   THEN created_at / 1000
+                   ELSE created_at
+              END
+            ) AS last_event
           FROM task_events
           GROUP BY task_id
+        ),
+        normalised_tasks AS (
+          SELECT
+            t.id AS id,
+            t.title AS title,
+            t.status AS status,
+            CASE WHEN typeof(t.created_at) = 'integer'
+                      AND t.created_at >= :ms_threshold
+                 THEN t.created_at / 1000
+                 ELSE t.created_at
+            END AS created_at
+          FROM tasks t
         )
         SELECT
-          t.id,
-          t.title,
-          t.status,
-          COALESCE(re.last_event, t.created_at) AS touched_at
-        FROM tasks t
-        LEFT JOIN recent_events re ON re.task_id = t.id
-        WHERE COALESCE(re.last_event, t.created_at) >= ?
-          AND t.status IN ({placeholders})
+          nt.id,
+          nt.title,
+          nt.status,
+          COALESCE(re.last_event, nt.created_at) AS touched_at
+        FROM normalised_tasks nt
+        LEFT JOIN normalised_events re ON re.task_id = nt.id
+        WHERE COALESCE(re.last_event, nt.created_at) >= :cutoff
+          AND nt.status IN ({placeholders})
         ORDER BY touched_at DESC
     """
-    params: list = [cutoff_int, *statuses]
+    params: dict = {
+        "ms_threshold": _MILLISECOND_THRESHOLD,
+        "cutoff": cutoff_int,
+    }
+    for i, status in enumerate(statuses):
+        params[f"status_{i}"] = status
 
     with sqlite3.connect(str(p)) as conn:
         conn.row_factory = sqlite3.Row
@@ -224,14 +332,15 @@ def load(
         if not card_id or not title:
             continue
         touched = _to_unix_ts(r["touched_at"])
+        if not touched:
+            # Out of window (or unparseable) — excluded, as before.
+            continue
         tokens = _tokenize_title(title)
         card = KanbanCard(
             id=card_id,
             title=title,
             status=str(r["status"] or ""),
-            indexed_at=datetime.fromtimestamp(touched, tz=timezone.utc).isoformat(
-                timespec="seconds"
-            ) if touched else "",
+            indexed_at=_safe_iso(touched),
             tokens=tokens,
         )
         cards.append(card)
@@ -249,12 +358,13 @@ def load(
 
 
 def _utc_now_iso() -> str:
+    """Current UTC time as ISO8601 second-precision."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 if __name__ == "__main__":  # pragma: no cover
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    idx = load(Path("~/.hermes/kanban/boards/aquabutlers/kanban.db").expanduser())
+    idx = load(default_db_path())
     print(f"cards: {len(idx.cards)}")
     for c in idx.cards[:5]:
         print(f"  {c.id}  {c.status:<10}  {c.title}")

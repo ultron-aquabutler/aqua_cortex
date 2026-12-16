@@ -94,7 +94,7 @@ ships partial updates back via `POST /indexes/aqua_cortex/documents?merge=true`.
 ### Env overrides (linker-specific)
 
 ```bash
-AQUA_CORTEX_BOARD=aquabutlers            # kanban board slug
+AQUA_CORTEX_BOARD=aquabutler             # kanban board slug
 AQUA_CORTEX_REPO=~/AquaButler-Server     # git repo path
 AQUA_CORTEX_SWARM=aqua-swarm             # docker context name
 AQUA_CORTEX_SWARM_FILE=/path/to.json    # skip docker, load fixture
@@ -149,10 +149,13 @@ Live-state sources:
   running task. Tolerates a failed `service ls` (returns empty index
   rather than crashing the linker).
 - **Kanban DB**: `~/.hermes/kanban/boards/<board>/kanban.db` (default
-  `aquabutlers`). Cards touched in the last 30 days are indexed by
+  `aquabutler`). Cards touched in the last 30 days are indexed by
   title tokens (`[a-z0-9]{3,}`, deduped, >=2-of-tokens threshold).
   `t_<hex>` references are extracted verbatim from chunk text and
-  must match an existing card id.
+  must match an existing card id. Timestamps in the DB are stored in
+  **mixed units** (the live board holds both UNIX seconds and UNIX
+  milliseconds), so the reader normalises them to seconds before
+  comparing or converting them.
 - **AquaButler-Server git log**: `git -C ~/AquaButler-Server log
   --since='30 days ago' --pretty=format:'%H %s'`. SHA matching is
   anchored on the **known** short/full SHA — arbitrary hex tokens
@@ -194,6 +197,96 @@ and the server treats the absent field as "don't touch".
   hits where `live_state.swarm_state == "1/1"` (matches the live
   `docker --context aqua-swarm service ls | grep supabase_storage`)
   AND `linked_cards` populated with `t_<hex>` ids.
+
+## Phase 2 — Post-index enrichment trigger
+
+`link_live_state.py` does the join. It does **not** decide *when* to run.
+Running it against a half-written index produces garbage joins; running it
+twice for one index run re-does the work for no benefit.
+
+`post_index.py` (policy in `cortex/post_index.py`) makes that decision.
+It is **code only — not deployed**; the deployed image's entrypoint is
+still `index_obsidian.py`, and the linker is not shipped in it.
+
+### The gates
+
+Every one must pass before the linker runs. Each refusal is a distinct,
+named outcome — the trigger never guesses:
+
+| Gate | Refused outcome |
+|------|-----------------|
+| A completion signal exists | `no_completion_signal` |
+| The signal reports success | `index_not_successful` |
+| The signal is fresh (12 h) | `stale_completion_signal` |
+| A success marker exists | `no_marker` |
+| The marker is attributable to this run | `marker_not_attributable` |
+| *(all passed)* | `enriched` / `already_enriched` |
+
+The trigger then calls the linker **once** and records the result under a
+per-run idempotency key (`sha256(task_id | started_at)`), so re-triggering
+the same run is a no-op.
+
+**Attribution.** The observer writes one sidecar at
+`$AQUA_CORTEX_ATTRIBUTION_DIR/<task_id>.json`. The runner requires the
+sidecar's task id, start/finish times, success and exit code to match the
+completion signal; it also requires the sidecar's marker path and
+`indexed_at` to match the current marker, with `indexed_at` inside that
+exact task window. The sidecar's `new_during_run` flag is retained for audit,
+but is not a gate because the indexer overwrites its date-named marker in
+place. Missing, stale, mismatched, or out-of-window markers are refused.
+Embedding HTTP 200 lines are **not** completion evidence — they prove
+activity, not completion.
+
+The marker's `docs=` count is deliberately **not** compared against the
+live index count. `docs=` is what *that run* upserted; the index count is
+its cumulative population (the index only ever grows, and chunk-id churn
+leaves orphans behind). Those are different quantities — on the live
+cluster a marker reads `docs=275 / index_count=3400` — so the comparison
+would refuse every enrichment once the index accumulates, while proving
+nothing about attribution.
+
+**Failure kinds are distinct.** `index_not_successful` means the index run
+failed. `linker_failed` means the index is fine and only the enrichment
+failed — retry the enrichment alone, without re-running the indexer.
+
+### Run it
+
+```bash
+python3 post_index.py
+```
+
+Exit codes: `0` enriched (or already enriched) · `2` gate skip (not an
+error) · `1` linker failed · `3` the runner's inputs were missing or
+unreadable (including a malformed config — the CLI always prints a JSON
+result, so a configuration failure is machine-readable, not a traceback).
+
+### Env overrides (trigger-specific)
+
+| Variable | Purpose |
+|----------|---------|
+| `AQUA_CORTEX_SIGNAL_FILE` | Completion-signal JSON written by the approved constrained observer; requires `task_id`, `started_at`, `finished_at`, `success=true`, and `exit_code=0` for enrichment |
+| `AQUA_CORTEX_MARKER_DIR` | Where the indexer's `success_*` markers live |
+| `AQUA_CORTEX_ATTRIBUTION_DIR` | Observer sidecars named `<task_id>.json`, including the exact marker path/time and whether it appeared during that task; defaults to `<marker_dir>/attribution` |
+| `AQUA_CORTEX_STATE_DIR` | Idempotency ledger directory |
+| `AQUA_CORTEX_SWARM_FILE` | **Required** read-only aqua-swarm snapshot (JSON) |
+| `AQUA_CORTEX_KANBAN_DB` | Read-only kanban SQLite snapshot (default board `aquabutler`) |
+| `AQUA_CORTEX_REPO` | Read-only git checkout |
+| `AQUA_CORTEX_LINKER_KEY_FILE` | **Required, no fallback** — index-scoped Meilisearch write key. The runner refuses to run without it rather than widening to the indexer's master key |
+
+### Least privilege
+
+The runner holds **no Docker socket**, no broad Swarm-manager credential,
+and no raw-socket path. It reads a Swarm **snapshot file**, a kanban
+**SQLite snapshot**, a git checkout, and an **index-scoped** Meilisearch
+key, and it loads them **lazily** — a gate skip touches none of them. It
+upserts partial documents only; it never deletes or recreates the index,
+and it never touches the separate `links` index or the ChromaDB
+collection.
+
+The runtime provisioning (the approved observer, the snapshot paths, the
+index-scoped key) is an infrastructure task owned by Ultron. It is
+referenced from the wiki page and is deliberately **not** something this
+code widens privilege to obtain.
 
 ## Embedding model — honest note
 

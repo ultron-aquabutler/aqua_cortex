@@ -21,7 +21,7 @@ Env / config overrides (see cortex/config.py for the full list, which is
 shared with the indexer):
 
     AQUA_CORTEX_CONFIG    path to aqua_cortex.toml
-    AQUA_CORTEX_BOARD     kanban board slug (default "aquabutlers")
+    AQUA_CORTEX_BOARD     kanban board slug (default "aquabutler")
     AQUA_CORTEX_REPO      path to AquaButler-Server clone
     AQUA_CORTEX_SWARM     docker context name (default "aqua-swarm")
 """
@@ -71,7 +71,7 @@ def _default_kanban_db_path() -> Path:
     override = os.environ.get("AQUA_CORTEX_KANBAN_DB")
     if override:
         return Path(override).expanduser()
-    board = os.environ.get("AQUA_CORTEX_BOARD", "aquabutlers")
+    board = os.environ.get("AQUA_CORTEX_BOARD", "aquabutler")
     return Path(f"~/.hermes/kanban/boards/{board}/kanban.db").expanduser()
 
 
