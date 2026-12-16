@@ -33,6 +33,16 @@ page and reflected in the blocks below:**
 | The page claimed "22 new tests" / "42 total green" | Corrected to 42 new tests / 61 total green after exact run-attribution coverage |
 | The page claimed "seven gating checks" | Corrected to six — the count gate is gone |
 
+**Round-2 review corrections (2026-12-15), also already applied to the live
+page and reflected in the blocks below:**
+
+| Defect | Correction |
+|---|---|
+| The marker was attributed by **timestamp window** (a 30-minute skew allowance), so a marker left over from an earlier run could be accepted | Replaced with an explicit **per-task attribution sidecar**. The observer writes `$AQUA_CORTEX_ATTRIBUTION_DIR/<task_id>.json` recording the task id, start/finish times, success, exit code, and the exact marker path and `indexed_at`. The runner refuses unless the sidecar matches the completion signal *and* the marker path/time agree. A timestamp-only skew is no longer a path to enrichment |
+| The `no_completion_signal` row said the observer "is not provisioned" and told the operator to provision it (Ultron) | The observer, snapshot paths and index-scoped Meili key are **provisioned on ironman, plan-only**. The row now points at the observer and the signal file path instead of an open provisioning task |
+| The page claimed "35 new tests" / "54 total green" | Corrected to 42 new tests / 61 total green, and the banner/changelog now record the sidecar attribution |
+| The `marker_not_attributable` rows described the old time-window check | Both now describe the sidecar mismatch and warn against relaxing to a timestamp-only skew |
+
 ---
 
 ## Edit 1 — Overview: Phase 2 enrichment is implemented but not yet deployed
@@ -135,7 +145,7 @@ The runner refuses to do anything unless every gate passes:
 | The signal reports success | `index_not_successful` | the index run itself failed — **distinct** from a linker failure |
 | The signal is fresh | `stale_completion_signal` | we would be enriching against a stale index |
 | A success marker exists | `no_marker` | no marker for this run |
-| The marker is attributable to this run | `marker_not_attributable` | the marker predates the run, or carries no `indexed_at` to correlate it |
+| The marker is attributable to this run | `marker_not_attributable` | the observer's per-task sidecar is missing/mismatched, or the exact marker path/time does not match the successful task window |
 | (all gates passed) | `enriched` / `already_enriched` | the linker ran once, or this run was already enriched |
 
 **Attribution rule.** The observer writes one sidecar at
@@ -250,7 +260,7 @@ exits non-zero.
 
 | outcome | exit | What it means | What to do |
 |---------|------|----------------|------------|
-| `no_completion_signal` | 2 | No observer signal file. The observer is not provisioned, or has not seen a run finish | Provision the observer (Ultron). **Not** a code bug |
+| `no_completion_signal` | 2 | No observer signal file. The observer has not seen a run finish, or the signal file is stale | Check the observer on ironman and the `AQUA_CORTEX_SIGNAL_FILE` path. **Not** a code bug |
 | `index_not_successful` | 2 | The index run itself failed | Fix the index run; see the exit-code map above |
 | `stale_completion_signal` | 2 | The signal is older than 12 h | Usually a stale signal file left over from a previous day |
 | `no_marker` | 2 | No `success_*` marker for the run | The index run did not complete, or its marker went missing |
@@ -315,7 +325,35 @@ happen at runtime — that is the pending state, not a regression.
 **new_string:**
 ```
 - [[Homelab/10-Services/AquaButler/aqua_cortex/aqua_cortex|Aqua Cortex Technical Overview]] — embedding architecture and Phase 2 disposition
-- Kanban card `t_155197d1` (board:aquabutler) — *aqua_cortex: restore Phase 2 live-state enrichment after successful indexing* — implemented the gated post-index trigger/runner; **code only, not deployed**. Its runtime provisioning (approved observer, snapshot paths, index-scoped Meili key) is an **Ultron** task
+- Kanban card `t_155197d1` (board:aquabutler) — *aqua_cortex: restore Phase 2 live-state enrichment after successful indexing* — implemented the gated post-index trigger/runner; **code only, not deployed**. Its runtime provisioning (constrained observer, snapshot paths, index-scoped Meili key) is **provisioned on ironman, plan-only** — the production CLI writer is still disabled
+```
+
+---
+
+## Edit 8 — Prior-update banner: exact attribution and the real provisioning status
+
+**old_string:**
+```
+> **Prior update**: 2026-12-15 (kanban `t_155197d1` — **Phase 2 post-index enrichment trigger implemented, code only, NOT deployed**: `cortex/post_index.py` + `post_index.py` gate the linker on a fresh, run-attributable completion signal; 35 new tests; no live state mutated. Runtime provisioning — approved observer, swarm snapshot path, index-scoped Meili key — is **TBD — Ultron**. The live index still carries **zero** `live_state` and zero non-empty `linked_*` fields)
+```
+
+**new_string:**
+```
+> **Prior update**: 2026-12-15 (kanban `t_155197d1` — **Phase 2 post-index enrichment trigger implemented, code only, NOT deployed**: `cortex/post_index.py` + `post_index.py` gate the linker on a fresh, run-attributable completion signal; the marker must be tied to the signalled task by an observer-written per-task sidecar (`attribution/<task_id>.json`), not by a timestamp window; 42 new tests (61 total green); no live state mutated. Runtime provisioning — constrained observer, swarm snapshot path, index-scoped Meili key — is **provisioned on ironman, plan-only** (production writer still disabled). The live index still carries **zero** `live_state` and zero non-empty `linked_*` fields)
+```
+
+---
+
+## Edit 9 — Changelog: record the sidecar attribution and the corrected counts
+
+**old_string:**
+```
+| 2026-12-15 | kanban `t_155197d1` | **Phase 2 post-index enrichment trigger implemented (code only — NOT deployed).** New `cortex/post_index.py` (injectable completion-signal / marker / swarm / kanban / git / index-scoped-Meili providers, six gating checks, per-run idempotency ledger) and `post_index.py` (CLI: exit 0 enriched, 2 gate skip, 1 linker failed, 3 unconfigured). 35 new automated tests (54 total green). No live Swarm, Meilisearch, or kanban state mutated. Runtime provisioning (approved observer, swarm snapshot path, index-scoped Meili key) is **TBD — Ultron** |
+```
+
+**new_string:**
+```
+| 2026-12-15 | kanban `t_155197d1` | **Phase 2 post-index enrichment trigger implemented (code only — NOT deployed).** New `cortex/post_index.py` (injectable completion-signal / marker / marker-attribution / swarm / kanban / git / index-scoped-Meili providers, six gating checks, per-run idempotency ledger) and `post_index.py` (CLI: exit 0 enriched, 2 gate skip, 1 linker failed, 3 unconfigured). The marker must be attributed by an observer-written per-task sidecar, not by a timestamp window. 42 new automated tests (61 total green). No live Swarm, Meilisearch, or kanban state mutated. Runtime provisioning (constrained observer, swarm snapshot path, index-scoped Meili key) is **provisioned on ironman, plan-only** |
 ```
 
 ---
