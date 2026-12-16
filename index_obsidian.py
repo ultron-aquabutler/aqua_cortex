@@ -32,7 +32,7 @@ from cortex import __version__
 from cortex.chunker import PHYSICAL_BATCH_LIMIT, chunk_markdown, enforce_token_budget
 from cortex.config import IndexerConfig
 from cortex.embedder import Embedder, EmbeddingDimMismatch
-from cortex.meili import MeiliClient, load_api_key
+from cortex.meili import MeiliClient, MeiliTaskError, load_api_key
 from cortex.schema import CortexDocument, make_chunk_id
 from cortex.tokenizer import ExactTokenizer, TokenizerUnavailable
 from cortex.wiki_links import parse_wikilinks, resolve_services
@@ -163,11 +163,27 @@ def run(cfg: IndexerConfig) -> int:
         index=cfg.meili_index,
         api_key=meili_key,
         dim=cfg.embed_dim,
+        task_timeout=cfg.meili_task_timeout,
+        task_poll_interval=cfg.meili_task_poll_interval,
     )
     if not meili.health():
         log.error("meilisearch not healthy at %s", cfg.meili_url)
         return 3
-    meili.ensure_index()
+    # The index creation and the settings update are themselves async
+    # tasks. A document POST to an index whose creation task is still
+    # pending is rejected with `index_not_found`, and a settings update
+    # that changes the embedder config enqueues a rebuild. Wait for both
+    # before upserting so the documents land in a configured index.
+    setup_tasks = meili.ensure_index()
+    if setup_tasks:
+        try:
+            meili.wait_for_tasks(setup_tasks)
+        except MeiliTaskError as exc:
+            log.error("INDEXER_ABORT: %s", exc)
+            return 12
+        except TimeoutError as exc:
+            log.error("INDEXER_ABORT: %s", exc)
+            return 13
 
     embedder = Embedder(
         base_url=cfg.llama_url,
@@ -298,14 +314,50 @@ def run(cfg: IndexerConfig) -> int:
         log.error("no documents produced")
         return 5
 
-    meili.upsert_documents(docs)
+    # The upsert is ASYNCHRONOUS. A 202 Accepted from
+    # POST /indexes/{uid}/documents means the batch was ACCEPTED, not
+    # applied — Meilisearch applies it on a background task. Kanban
+    # t_6510962c: the 2026-12-16 controlled reindex upserted 514 docs
+    # and read count() == 374 immediately, writing a marker with
+    # docs=514 / index_count=374; the task finished ~3s later with
+    # indexedDocuments=514.
+    #
+    # So we wait for the task(s) to reach a terminal 'succeeded' state
+    # BEFORE reading the count. A failed or timed-out task aborts the
+    # run without writing a marker — a marker is a claim that this run
+    # landed, and an unfinished upsert cannot support that claim.
+    task_uids = meili.upsert_documents(docs)
     elapsed = time.monotonic() - started
     log.info(
-        "upserted %d documents to %s in %.1fs",
+        "upserted %d documents to %s in %.1fs (tasks: %s)",
         len(docs),
         cfg.meili_index,
         elapsed,
+        task_uids or "<none reported>",
     )
+
+    if not task_uids:
+        # The server accepted the batch but reported no task uid, so
+        # there is nothing to wait on and therefore no way to know the
+        # documents were applied. Reading the count now would race the
+        # same way the pre-fix code did. Abort instead.
+        log.error(
+            "INDEXER_ABORT: meilisearch accepted %d documents but reported no "
+            "task uid; cannot confirm the upsert was applied",
+            len(docs),
+        )
+        return 12
+
+    try:
+        meili.wait_for_tasks(task_uids)
+    except MeiliTaskError as exc:
+        log.error("INDEXER_ABORT: %s", exc)
+        return 12
+    except TimeoutError as exc:
+        log.error("INDEXER_ABORT: %s", exc)
+        return 13
+
+    # Only now is the count meaningful: the upsert task has committed.
     final_count = meili.count()
     log.info("index now reports %d documents", final_count)
 

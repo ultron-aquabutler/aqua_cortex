@@ -30,6 +30,56 @@ DEFAULT_BATCH_BYTE_BUDGET = 50 * 1024 * 1024
 DEFAULT_MAX_RETRIES = 3
 DEFAULT_RETRY_BASE_DELAY = 2.0
 
+# Meilisearch ingests documents ASYNCHRONOUSLY. `POST /indexes/{uid}/documents`
+# returns 202 Accepted with a task uid; the index only reflects the new
+# documents once that task reaches the `succeeded` state. Kanban t_6510962c:
+# the 2026-12-16 controlled reindex upserted 514 docs and immediately read
+# `meili.count()` == 374 (the PRE-upsert total), then wrote the marker with
+# `docs=514` / `index_count=374` — the task finished ~3s later with
+# `indexedDocuments=514`.
+#
+# So the count MUST be read after the task succeeds, not after the POST
+# returns. Timeout is generous: a 514-doc ingest took ~3s, but a large
+# corpus reindexes far slower, and a timeout must never be mistaken for
+# "the upsert failed" — it is reported separately.
+DEFAULT_TASK_TIMEOUT = 300.0
+DEFAULT_TASK_POLL_INTERVAL = 0.5
+
+# Terminal task states per the Meilisearch task API.
+TASK_SUCCEEDED = "succeeded"
+TASK_FAILED = "failed"
+TASK_CANCELED = "canceled"
+
+
+class MeiliTaskError(RuntimeError):
+    """A Meilisearch task reached a terminal non-success state, or the
+    task could not be read at all. Raised instead of letting the caller
+    proceed to read a count that does not reflect the upsert."""
+
+
+def _task_uid_from_response(resp: httpx.Response) -> int | None:
+    """Extract the Meilisearch task uid from an async-accepted response.
+
+    A successful document POST returns 202 with a body like
+    ``{"taskUid": 1078, "indexUid": "aqua_cortex", "status": "enqueued"}``.
+    Returns ``None`` when the body carries no usable uid — the caller
+    then has no task to wait on, and must treat that as "cannot confirm
+    the upsert landed" rather than silently reading a stale count.
+    """
+    try:
+        body = resp.json()
+    except ValueError:
+        return None
+    if not isinstance(body, dict):
+        return None
+    uid = body.get("taskUid")
+    if uid is None:
+        return None
+    try:
+        return int(uid)
+    except (TypeError, ValueError):
+        return None
+
 
 def _chunked_by_bytes(
     docs: Iterable[dict],
@@ -71,6 +121,10 @@ class MeiliClient:
     # embedder's shape.
     max_retries: int = DEFAULT_MAX_RETRIES
     retry_base_delay: float = DEFAULT_RETRY_BASE_DELAY
+    # How long to wait for an asynchronous Meilisearch task to reach a
+    # terminal state, and how often to poll it. See kanban t_6510962c.
+    task_timeout: float = DEFAULT_TASK_TIMEOUT
+    task_poll_interval: float = DEFAULT_TASK_POLL_INTERVAL
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.api_key}"}
@@ -80,10 +134,129 @@ class MeiliClient:
             r = client.get(f"{self.base_url.rstrip('/')}/health")
             return r.status_code == 200 and r.json().get("status") == "available"
 
-    def ensure_index(self) -> None:
-        """Create the index (if missing) and apply searchable / filterable
-        settings + vector embedder config."""
+    def get_task(self, task_uid: int) -> dict:
+        """Fetch one task by uid.
+
+        Raises ``MeiliTaskError`` when the task cannot be read at all —
+        an unreadable task is indistinguishable from an unfinished one,
+        and either way the caller must not read the index count as if the
+        upsert had landed.
+        """
         base = self.base_url.rstrip("/")
+        try:
+            with httpx.Client(timeout=15.0) as client:
+                r = client.get(
+                    f"{base}/tasks/{task_uid}",
+                    headers=self._headers(),
+                )
+            r.raise_for_status()
+            body = r.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise MeiliTaskError(
+                f"meili: could not read task {task_uid} ({type(exc).__name__}: {exc})"
+            ) from exc
+        if not isinstance(body, dict):
+            raise MeiliTaskError(
+                f"meili: task {task_uid} returned a non-object body: {body!r}"
+            )
+        return body
+
+    def wait_for_task(
+        self,
+        task_uid: int,
+        *,
+        timeout: float | None = None,
+        poll_interval: float | None = None,
+    ) -> dict:
+        """Block until a Meilisearch task reaches a terminal state.
+
+        Returns the final task object on success. Raises
+        ``MeiliTaskError`` if the task failed, was canceled, or could not
+        be read; raises ``TimeoutError`` if the task is still
+        ``enqueued``/``processing`` when the deadline passes.
+
+        Both failure modes are distinct on purpose: a failed task means
+        the upsert was rejected, a timeout means it is still running (or
+        the server is wedged). Neither may be reported as success.
+        """
+        budget = self.task_timeout if timeout is None else timeout
+        interval = (
+            self.task_poll_interval if poll_interval is None else poll_interval
+        )
+        deadline = time.monotonic() + budget
+        seen_status = "unknown"
+        while True:
+            task = self.get_task(task_uid)
+            status = str(task.get("status") or "")
+            if status != seen_status:
+                log.info(
+                    "meili: task %d status=%s", task_uid, status or "<missing>"
+                )
+                seen_status = status
+            if status == TASK_SUCCEEDED:
+                return task
+            if status in (TASK_FAILED, TASK_CANCELED):
+                detail = task.get("error") or {}
+                message = detail.get("message") if isinstance(detail, dict) else None
+                raise MeiliTaskError(
+                    f"meili: task {task_uid} ended as {status}"
+                    + (f": {message}" if message else "")
+                )
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"meili: task {task_uid} still {status or '<missing>'} "
+                    f"after {budget:.0f}s"
+                )
+            time.sleep(min(interval, max(0.0, deadline - time.monotonic())))
+
+    def wait_for_tasks(
+        self,
+        task_uids: Iterable[int],
+        *,
+        timeout: float | None = None,
+        poll_interval: float | None = None,
+    ) -> list[dict]:
+        """Wait for every task in ``task_uids``, in order.
+
+        Meilisearch processes tasks for one index in submission order, so
+        waiting on the LAST uid is sufficient in practice — but waiting on
+        each one in turn means a failure in an early batch is reported
+        against the batch that actually failed.
+
+        The timeout is a SHARED budget across the whole set, so a
+        multi-batch upsert cannot take N times the configured timeout.
+        """
+        uids = list(task_uids)
+        budget = self.task_timeout if timeout is None else timeout
+        interval = (
+            self.task_poll_interval if poll_interval is None else poll_interval
+        )
+        deadline = time.monotonic() + budget
+        results: list[dict] = []
+        for uid in uids:
+            remaining = max(0.0, deadline - time.monotonic())
+            results.append(
+                self.wait_for_task(
+                    uid, timeout=remaining, poll_interval=interval
+                )
+            )
+        return results
+
+    def ensure_index(self) -> list[int]:
+        """Create the index (if missing) and apply searchable / filterable
+        settings + vector embedder config.
+
+        Returns the Meilisearch task uids for the operations that were
+        enqueued. Both steps are asynchronous: creating the index and
+        updating the settings are background tasks, and the settings
+        update is what triggers a rebuild when the embedder config
+        changes. The caller must wait for these before upserting
+        documents (a document POST to an index whose creation task is
+        still pending is rejected with ``index_not_found``) and before
+        reading the index count.
+        """
+        base = self.base_url.rstrip("/")
+        task_uids: list[int] = []
         with httpx.Client(timeout=30.0) as client:
             # Create or no-op.
             r = client.post(
@@ -98,6 +271,10 @@ class MeiliClient:
                 body = r.json()
                 if body.get("code") != "index_already_exists":
                     log.warning("ensure_index: unexpected 400 body=%s", body)
+            else:
+                uid = _task_uid_from_response(r)
+                if uid is not None:
+                    task_uids.append(uid)
 
             # Settings: searchable / filterable / sortable.
             # NOTE: For `source: "userProvided"` Meilisearch does NOT
@@ -146,15 +323,26 @@ class MeiliClient:
                     r.status_code,
                     r.text[:200],
                 )
+            else:
+                uid = _task_uid_from_response(r)
+                if uid is not None:
+                    task_uids.append(uid)
+        return task_uids
 
-    def _post_with_retry(self, client: httpx.Client, payload: list[dict]) -> None:
+    def _post_with_retry(self, client: httpx.Client, payload: list[dict]) -> int | None:
         """POST a single batch with retry on transient failures.
 
-        Returns on success; raises on persistent failure (the caller —
-        ``upsert_documents`` / ``upsert_partial_documents`` — propagates
-        the raise so the indexer exits non-zero and the smoke marker is
-        NOT written; that's what keeps the marker's "this run succeeded
-        end-to-end" meaning intact).
+        Returns the Meilisearch task uid the server assigned to the
+        accepted batch (``None`` if the server did not report one). The
+        uid is what the caller must wait on before the index can be
+        counted — Meilisearch ingests asynchronously, so a successful POST
+        only means the batch was ACCEPTED, not applied.
+
+        Raises on persistent failure (the caller — ``upsert_documents`` /
+        ``upsert_partial_documents`` — propagates the raise so the indexer
+        exits non-zero and the smoke marker is NOT written; that's what
+        keeps the marker's "this run succeeded end-to-end" meaning
+        intact).
 
         Only 5xx and transport errors are retried — 4xx is a request-shape
         bug where retrying with the same body won't help.
@@ -167,7 +355,7 @@ class MeiliClient:
             try:
                 resp = client.post(url, json=payload, headers=self._headers())
                 resp.raise_for_status()
-                return
+                return _task_uid_from_response(resp)
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code
                 if status < 500:
@@ -225,7 +413,7 @@ class MeiliClient:
         docs: list[dict],
         *,
         byte_budget: int | None = None,
-    ) -> None:
+    ) -> list[int]:
         """Upsert documents in byte-bounded batches with per-batch retry.
 
         Each document carries a dense embedding under ``_vectors.default``.
@@ -237,32 +425,43 @@ class MeiliClient:
         failure raises — the indexer's ``main()`` catches it, logs
         INDEXER_ABORT, and exits non-zero without writing the success
         marker.
+
+        Returns the Meilisearch task uids for the accepted batches. The
+        upsert is ASYNCHRONOUS: a 202 response means the batch was
+        accepted, not applied. The caller must wait for these tasks to
+        reach ``succeeded`` before reading the index count — see
+        ``wait_for_tasks`` and kanban t_6510962c.
         """
         if not docs:
-            return
+            return []
         budget = byte_budget if byte_budget is not None else self.batch_byte_budget
         total = len(docs)
         # Reuse one HTTP client across batches — connection pooling keeps
         # the per-batch overhead small.
         sent = 0
+        task_uids: list[int] = []
         with httpx.Client(timeout=60.0) as client:
             for i, batch in enumerate(_chunked_by_bytes(docs, budget), start=1):
-                self._post_with_retry(client, batch)
+                uid = self._post_with_retry(client, batch)
+                if uid is not None:
+                    task_uids.append(uid)
                 sent += len(batch)
                 log.info(
-                    "meili: upserted batch %d (%d documents, %d/%d total)",
+                    "meili: upserted batch %d (%d documents, %d/%d total, task=%s)",
                     i,
                     len(batch),
                     sent,
                     total,
+                    uid if uid is not None else "<none>",
                 )
+        return task_uids
 
     def upsert_partial_documents(
         self,
         docs: list[dict],
         *,
         byte_budget: int | None = None,
-    ) -> None:
+    ) -> list[int]:
         """Update a batch of documents, preserving the dense embedding.
 
         Meilisearch v1.12 does NOT support partial-update endpoints
@@ -286,9 +485,15 @@ class MeiliClient:
         Same byte-bounded batching as ``upsert_documents`` — the
         linker fetches every chunk (~3k docs) and the partial body
         still grows with the corpus.
+
+        Returns the Meilisearch task uids for the accepted batches, for
+        the same reason ``upsert_documents`` does: the write is
+        asynchronous. The linker currently ignores them (it does not
+        read a count afterwards), so this is an additive API change
+        only — see kanban t_6510962c.
         """
         if not docs:
-            return
+            return []
         # Strip _vectors from the body — server-side preservation handles
         # the embedding; sending it would just waste bandwidth.
         payload = [
@@ -297,17 +502,22 @@ class MeiliClient:
         budget = byte_budget if byte_budget is not None else self.batch_byte_budget
         total = len(payload)
         sent = 0
+        task_uids: list[int] = []
         with httpx.Client(timeout=60.0) as client:
             for i, batch in enumerate(_chunked_by_bytes(payload, budget), start=1):
-                self._post_with_retry(client, batch)
+                uid = self._post_with_retry(client, batch)
+                if uid is not None:
+                    task_uids.append(uid)
                 sent += len(batch)
                 log.info(
-                    "meili: partial-upserted batch %d (%d documents, %d/%d total)",
+                    "meili: partial-upserted batch %d (%d documents, %d/%d total, task=%s)",
                     i,
                     len(batch),
                     sent,
                     total,
+                    uid if uid is not None else "<none>",
                 )
+        return task_uids
 
     def count(self) -> int:
         with httpx.Client(timeout=10.0) as client:
