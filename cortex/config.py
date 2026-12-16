@@ -31,6 +31,12 @@ class IndexerConfig:
     # embedding it, and split anything that exceeds the server's real
     # physical limit. Defaults to on: the estimator alone is a heuristic.
     exact_token_budget: bool = True
+    # How long to wait for a Meilisearch async task to reach a terminal
+    # state, and how often to poll it. Meilisearch ingests documents
+    # asynchronously, so the index count is only meaningful after the
+    # upsert task commits. See kanban t_6510962c.
+    meili_task_timeout: float = 300.0
+    meili_task_poll_interval: float = 0.5
 
     @classmethod
     def _default(cls) -> "IndexerConfig":
@@ -91,6 +97,16 @@ class IndexerConfig:
                     not in ("0", "false", "no", "off")
                     if "AQUA_CORTEX_EXACT_TOKEN_BUDGET" in os.environ
                     else bool(idx.get("exact_token_budget", defaults.exact_token_budget))
+                ),
+                # Task wait budget. Env overrides let the swarm service
+                # spec retune the wait without rebuilding the image.
+                meili_task_timeout=float(
+                    os.environ.get("AQUA_CORTEX_MEILI_TASK_TIMEOUT")
+                    or idx.get("meili_task_timeout", defaults.meili_task_timeout)
+                ),
+                meili_task_poll_interval=float(
+                    os.environ.get("AQUA_CORTEX_MEILI_TASK_POLL_INTERVAL")
+                    or idx.get("meili_task_poll_interval", defaults.meili_task_poll_interval)
                 ),
             )
         # Vault paths may also come from env (colon-separated) when no TOML exists.

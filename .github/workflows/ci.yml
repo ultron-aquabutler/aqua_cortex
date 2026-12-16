@@ -47,6 +47,20 @@ jobs:
         run: |
           python -m unittest tests.test_indexer_refusal_is_fatal -v
 
+      - name: Run Meilisearch async-task wait tests
+        # Meilisearch ingests documents asynchronously: the POST returns
+        # 202 Accepted and the index only reflects the new documents once
+        # the task succeeds. The indexer used to read the index count
+        # immediately, so the success marker recorded the PRE-upsert
+        # total (2026-12-16: docs=514 with index_count=374, while the
+        # task finished seconds later with indexedDocuments=514). These
+        # suites pin that the count is read only after the task commits,
+        # and that a failed, canceled or unfinished upsert aborts the run
+        # without writing a success marker (kanban t_6510962c).
+        run: |
+          python -m unittest tests.test_meili_task_client -v
+          python -m unittest tests.test_meili_task_wait -v
+
       - name: Run deploy-wrapper test (registry auth flag)
         # Guards the --with-registry-auth contract: the Swarm agent's
         # registry credential is carried by the deploy invocation alone, so

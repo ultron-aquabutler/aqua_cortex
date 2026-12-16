@@ -209,6 +209,23 @@ def _make_meili_handler(state: _MeiliState):
             if url.path.endswith("/health"):
                 self._json(200, {"status": "available"})
                 return
+            # Async task status. Meilisearch ingests documents
+            # asynchronously, so the indexer waits for this task before
+            # reading the index count (kanban t_6510962c). The stub
+            # reports 'succeeded' immediately — the committed-count
+            # regression lives in tests/test_meili_task_wait.py.
+            m = re.match(r"^/tasks/(\d+)$", url.path)
+            if m:
+                self._json(
+                    200,
+                    {
+                        "uid": int(m.group(1)),
+                        "status": "succeeded",
+                        "type": "documentAdditionOrUpdate",
+                        "error": None,
+                    },
+                )
+                return
             m = re.match(r"^/indexes/([^/]+)/stats$", url.path)
             if m:
                 self._json(
