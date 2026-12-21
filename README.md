@@ -193,6 +193,205 @@ and the server treats the absent field as "don't touch".
   `docker --context aqua-swarm service ls | grep supabase_storage`)
   AND `linked_cards` populated with `t_<hex>` ids.
 
+## Phase 3 — User-facing surface
+
+Phase 3 ships two complementary surfaces on top of the Phase 2 joined index.
+Both ship as part of this repo; neither deploys a new service.
+
+### Lane A — Grafana panel (`patroni-monitoring_grafana`)
+
+Extends the existing home-swarm Grafana service. The panel JSON lives at
+`grafana/aqua_cortex_panel.json` and ships three table sub-panels:
+
+Each sub-panel reads one section of the snapshot, and the row keys below are
+the **snapshot** keys the panel's JSONPath expressions actually read
+(`grafana/aqua_cortex_panel.json`) — not the Phase-2 index-chunk fields.
+
+| Sub-panel | Snapshot section | Row keys read by the panel | What it shows |
+|-----------|------------------|-----------------------------|---------------|
+| **Doc vs Running** | `doc_vs_running` | `service`, `documented`, `running`, `swarm_state`, `stack` | Each service's documented / running flags + swarm state + stack |
+| **Doc Freshness** | `doc_freshness` | `service`, `doc_path`, `doc_title`, `oldest_doc_indexed_at`, `last_compose_change` (+ computed `age_days`) | Days since a doc was re-indexed; cells > 30 days go red |
+| **Recent Activity** | `recent_activity` | `when`, `source`, `service`, `summary`, `doc_path` | Last 50 indexed chunks, newest first |
+
+The panel reads from the cortex snapshot — a flat JSON blob that lives at
+`grafana/aqua_cortex_snapshot.example.json` (committed reference) or is
+regenerated live via `hermes aqua-cortex snapshot`. See
+[`deploy/grafana-import-notes.md`](deploy/grafana-import-notes.md) for
+the import recipe.
+
+> **The live Grafana does not have the JSON API datasource installed.** Until
+> `marcusolsson-json-datasource` (pin **v1.3.24**) is installed and the
+> snapshot is imported, the panels render **"No data"** even though the
+> snapshot JSON is perfectly valid. Install the plugin *before* importing the
+> dashboard, and create the datasource *before* the import — a panel bound to
+> a UID that resolves to nothing renders empty.
+
+### Lane B — `hermes aqua-cortex` CLI
+
+Terminal surface for fast lookup, shipped as a **native Hermes user
+plugin** (manifest: [`hermes-plugin/plugin.yaml`](hermes-plugin/plugin.yaml),
+registration via `ctx.register_cli_command`). Install it and the `hermes`
+CLI exposes a real `hermes aqua-cortex` command:
+
+```bash
+# Pin to the commit that carries the plugin. The subdirectory `hermes-plugin/`
+# does not exist on `master`, so an unpinned install fails with
+# "Plugin subdirectory 'hermes-plugin' does not exist in the repository."
+hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin \
+  --ref 6468fc7edce02eb83baf429b71b15be9d2487f37 --yes-deps
+hermes plugins enable aqua-cortex
+hermes aqua-cortex --help
+```
+
+> `--ref` takes an immutable 40-character commit SHA (not a branch name).
+> `6468fc7` is a published commit on `feature/phase3-grafana-cli-v2` — the
+> exact revision that is installed and live-verified in the `friday` profile
+> (`hermes plugins list` → `git pinned@6468fc7e`). The plugin **code** is
+> byte-identical from `932a41d` onward; only this README changed since. Any
+> commit on that branch carrying `hermes-plugin/` is installable.
+
+> `hermes --help` does **not** list `aqua-cortex`. Hermes defers plugin CLI
+> discovery until it sees an unknown first argument (`_plugin_cli_discovery_needed`
+> in `hermes_cli/main.py`), so a bare `hermes --help` skips plugin loading
+> entirely. `hermes aqua-cortex --help` is the check that proves registration.
+
+> If your agent runs with `GIT_NO_LAZY_FETCH=1` set, add `GIT_NO_LAZY_FETCH=0`
+> to the install command. Hermes installs plugins with a `--filter=blob:none`
+> partial clone, and checking out the pinned revision needs a lazy blob fetch
+> that the variable forbids.
+
+> **Config-fallback trap.** The plugin finds its config in this order:
+> `$AQUA_CORTEX_CONFIG`, then `aqua_cortex.toml` next to the plugin
+> directory, then `~/aqua_cortex/aqua_cortex.toml`. An **installed** plugin
+> has no TOML beside it, so it falls through to that last path — and on a
+> host where `~/aqua_cortex/` is a checkout on an older branch, that file can
+> carry the swarm-internal `meili_url` (`http://docker-tools_meilisearch:7700`),
+> which does not resolve off the swarm. The symptom is
+> `meili : FAIL ([Errno -3] Temporary failure in name resolution)` while
+> `embed` and `chat` succeed — it looks like a network fault but is a config
+> fault. Pin the endpoint explicitly:
+>
+> ```bash
+> export HERMES_AQUA_CORTEX_MEILI_URL="https://meili.loc.wallacearizona.us"
+> ```
+
+Three subcommands:
+
+| Subcommand | Purpose |
+|------------|---------|
+| `hermes aqua-cortex query "<question>"` | Hybrid-search the joined index, prompt the llama.cpp chat router, print a citation-bearing answer |
+| `hermes aqua-cortex snapshot` | Emit the same JSON blob the Grafana panel reads (useful for the cron-driven import path) |
+| `hermes aqua-cortex ping` | Sanity-check Meilisearch + the embedding router + the chat router |
+
+**Exit codes:**
+
+| Code | Meaning |
+|---|---|
+| `0` | Healthy run: hybrid search, model-generated answer |
+| `1` | `ping` only — one or more of Meilisearch / embedding / chat failed. The failing check prints `FAIL (<reason>)` on stdout. |
+| `2` | No matching context in the index |
+| `3` | **Degraded run** — lexical-only search or extractive answer (see below) |
+
+The `1` is returned by `ping` alone; `query` and `snapshot` never return it.
+
+The `query` subcommand uses **two endpoint roles**, which the old
+single `llama_url`/`llama_model` pair could not express:
+
+1. Embeds the question via the **embedding role** —
+   `https://embed.loc.wallacearizona.us/v1/embeddings`
+   (`Qwen2.5-1.5B-Instruct-Q4_K_M.gguf`, 1536-dim).
+2. Hybrid-searches `https://meili.loc.wallacearizona.us/indexes/aqua_cortex/search`
+   with lexical `q` **and** the dense `vector` **and** the `hybrid`
+   parameter block.
+3. Sends the top 5 chunks (configurable via `HERMES_AQUA_CORTEX_TOP_K`) to
+   the **chat role** — `https://llama.loc.wallacearizona.us/v1/chat/completions`
+   using the router alias `fast` — with an "answer using ONLY the cited
+   chunks" system prompt. The raw GGUF filename is **not** a servable model
+   id on that host (HTTP 400 `model '...' not found`).
+4. Parses citations out of chunk metadata deterministically — the LLM
+   cannot inject fake sources.
+
+**Degraded runs are loud, never silent.** If the embedding call fails the
+search drops to lexical-only and the request body carries no
+`vector`/`hybrid`; if the chat call fails (or the model output is
+degenerate) the answer is the deterministic extractive fallback. Either
+way stderr carries a `WARNING`, stdout carries a `[lexical-only]` /
+`[extractive]` marker, and the exit code is `3` — a degraded run cannot be
+mistaken for a healthy one (`0`) or for "no hits" (`2`).
+
+Sample output:
+
+```
+$ hermes aqua-cortex query "what is the mosquitto cluster topology"
+The Mosquitto cluster runs two independent broker instances behind a
+Traefik TCP load balancer on Aqua Swarm. (1)
+
+Sources:
+  - Homelab/30-AquaButler/Mosquitto/index.md#cluster-topology
+  - kanban:t_6823b7e9
+  - swarm:mosquitto_broker-aqua1=1/1
+```
+
+Configuration is read from the same `aqua_cortex.toml` the indexer and
+linker use, so a single edit covers all three surfaces. Per-call env
+overrides are documented in
+[`hermes-plugin/README.md`](hermes-plugin/README.md).
+
+### Phase 3 acceptance (Lane A offline-verified 2026-11-30; Lane B live install verified 2026-12-21)
+
+- `tests/test_panel_json.py` — 42 tests pass. Validates the Grafana
+  export shape (`schemaVersion`, `__inputs`, `__requires`, ≥3 table
+  panels, correct datasource UID on every panel) **and** the JSON API
+  datasource's actual query contract: no unknown target keys, section-
+  scoped field JSONPath, equal field lengths within a target, boolean
+  value mappings keyed `"true"`/`"false"`, and the 30-day threshold on
+  the computed `age_days` column. The path assertions are evaluated
+  against the committed example snapshot, so a regression that would
+  render an empty table fails the suite.
+- `tests/test_cli_smoke.py` — 14 tests pass against a fake Meilisearch, a
+  fake **embedding** router and a fake **chat** router on separate free
+  localhost ports (offline / no live state). The fakes record the real
+  request bodies, so the suite asserts that the search body actually
+  carries `vector` + `hybrid`, that the embedding and chat roles land on
+  different hosts, and that an embedding failure yields a lexical-only
+  body with a `[lexical-only]` marker and exit code 3 (never a silent
+  "hybrid" claim).
+- `tests/test_plugin_registration.py` — 9 tests pass. They assert the
+  native manifest, that `register(ctx)` registers a top-level
+  `aqua-cortex` command via `ctx.register_cli_command`, and that the
+  registered parser behaves like a real `hermes aqua-cortex query "..."`
+  invocation (mirroring `hermes_cli.main._attach_plugin_cli_command`).
+  Where the Hermes source tree is present they also run Hermes' own
+  `validate_plugin_dir` against the plugin directory.
+- `hermes aqua-cortex ping` — **verified live 2026-12-21** against the
+  real home-swarm Meilisearch, embedding router and chat router:
+  `meili : OK (514 docs in 'aqua_cortex')`, `embed : OK (dim=1536)`,
+  `chat : OK (model 'fast')`, exit `0`.
+- `hermes aqua-cortex query "how does Inter-VLAN routing work"` —
+  **verified live 2026-12-21**, exit `0`, prints answer text and 5 source
+  citations (`doc_path#anchor` form, e.g.
+  `Networking/Inter-VLAN-Routing.md#-regression-flag`).
+- `hermes aqua-cortex snapshot` — **verified live 2026-12-21**, exit `0`,
+  emits the Grafana-datasource JSON (18925 bytes).
+
+  **Two operator prerequisites are not optional.** (1) The Meilisearch
+  master key must be supplied (`HERMES_AQUA_CORTEX_MEILI_API_KEY`, or a
+  key file via `HERMES_AQUA_CORTEX_MEILI_KEY_FILE`); unauthenticated search
+  returns HTTP 401. The CLI never prints a key. (2) The `meili_url` must
+  be the public endpoint — see the config-fallback trap below, which
+  otherwise fails with a DNS error that looks like a network fault.
+
+The panel's rows were verified offline by replaying the plugin's own
+evaluation path (`jsonpath-plus` 10.3.0 with `eval: false`, `jsonata`
+1.8.x, the plugin's `parseValues` and its field-length parity check)
+against `grafana/aqua_cortex_snapshot.example.json`: 58 / 74 / 50 rows,
+equal field lengths within every target. A live import still has to be
+re-run for the current revision — see
+[`deploy/grafana-import-notes.md`](deploy/grafana-import-notes.md) for
+the recipe and the plugin-version pin (v1.3.24) it requires.
+
+---
+
 ## Embedding model — honest note
 
 The home-swarm llama.cpp server runs

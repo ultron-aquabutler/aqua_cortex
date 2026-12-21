@@ -33,3 +33,22 @@ jobs:
         # get HTTP 401. See deploy/deploy-stack.sh and kanban t_ddf559e1.
         run: |
           bash deploy/tests/test-deploy-stack.sh
+
+  phase3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime + test deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install httpx
+
+      - name: Run Phase 3 panel-JSON + CLI smoke tests
+        run: |
+          python -m unittest tests.test_panel_json tests.test_cli_smoke tests.test_plugin_registration -v
