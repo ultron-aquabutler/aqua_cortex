@@ -244,7 +244,7 @@ hermes aqua-cortex --help
 ```
 
 > `--ref` takes an immutable 40-character commit SHA (not a branch name).
-> `6468fc7` is the published head of `feature/phase3-grafana-cli-v2` — the
+> `6468fc7` is a published commit on `feature/phase3-grafana-cli-v2` — the
 > exact revision that is installed and live-verified in the `friday` profile
 > (`hermes plugins list` → `git pinned@6468fc7e`). The plugin **code** is
 > byte-identical from `932a41d` onward; only this README changed since. Any

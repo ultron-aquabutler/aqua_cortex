@@ -10,18 +10,25 @@ documents.
 SHA to cite).
 
 **Status:** **fully applied to the live vault on 2026-12-21** by Friday via
-`mcp__obsidian__patch_doc`. Six patches in two rounds, each verified by
+`mcp__obsidian__patch_doc`. Eight patches in three rounds, each verified by
 reading the page back through `mcp__obsidian__read_doc`:
 
-| Round | Patches | Verified size |
+| Round | Patches | MCP-reported size |
 |---|---|---|
 | 1 (publish + install) | 3 | 47961 → 48938 → 49276 → 51434 bytes |
 | 2 (live proof + SHA correction) | 3 | 52926 → 53362 → 53731 → 53891 bytes |
+| 3 (head-vs-pin wording) | 2 | 53891 → 53926 → 53926 bytes |
 
-The round-2 patches correct the `--ref` pin and the recorded installed
-revision from `932a41d` to `6468fc7` (the revision that is actually
-published, installed, and live-verified), and add PR #9 to the See Also
-list. The live page after round 2 is 635 lines / 53891 bytes.
+Round 3 is a wording fix, not a functional one: round 2 described
+`6468fc7` as "the published head" of the branch, which became false the
+moment the documentation commit `19eee1f` was pushed on top of it. The
+install itself was never affected — the `--ref` pin is an immutable SHA and
+stays valid whether or not it is the branch head. The wording now says "a
+published commit on", which is stable as the branch advances. Both
+occurrences were corrected: the `## Operation` install block and the
+`## Verification Record` Published bullet.
+
+The live page after round 3 is 635 lines (MCP-reported 53926 bytes).
 
 **What it documents:** that the Phase 3 plugin is published (PR #9), installed
 and enabled in the `friday` profile, that the install requires a `--ref` pin
@@ -115,11 +122,17 @@ hermes aqua-cortex ping         # Meilisearch + embedding + chat health
 
 Round 2. The round-1 pin (`932a41d`) was the commit reviewed by
 `t_d1803314`, but the revision that is actually **published, installed and
-live-verified** is `6468fc7` — the published head of
+live-verified** is `6468fc7` — a published commit on
 `feature/phase3-grafana-cli-v2`. The plugin code is byte-identical between
 the two (only the plugin README changed), so the pin was documentation drift,
 not a functional defect. Corrected here so a reader who follows the page
 installs the exact revision this page verified.
+
+> **Superseded in part by Patch 8.** The `new_string` below still says
+> "the published head of", which was true when round 2 applied but became
+> false once commit `19eee1f` was pushed on top of `6468fc7`. Patch 8
+> corrects that one phrase. The `--ref` pin itself (`6468fc7`) is unchanged
+> and remains valid.
 
 **old_string**
 
@@ -144,7 +157,7 @@ hermes aqua-cortex --help
 
 The `--ref` pin is required: the `hermes-plugin/` subdirectory does not exist on `master`, so an unpinned install fails with "Plugin subdirectory 'hermes-plugin' does not exist in the repository." If the installing agent has `GIT_NO_LAZY_FETCH=1` set, add `GIT_NO_LAZY_FETCH=0` — Hermes installs plugins with a `--filter=blob:none` partial clone and the pinned checkout needs a lazy blob fetch.
 
-`--ref` takes an immutable 40-character commit SHA, not a branch name. `6468fc7` is the published head of `feature/phase3-grafana-cli-v2` — the exact revision installed and live-verified in the `friday` profile (`hermes plugins list` reports `git pinned@6468fc7e`). The plugin **code** is byte-identical from `932a41d` onward; only the plugin README changed since. Any commit on that branch carrying `hermes-plugin/` is installable.
+`--ref` takes an immutable 40-character commit SHA, not a branch name. `6468fc7` is a published commit on `feature/phase3-grafana-cli-v2` — the exact revision installed and live-verified in the `friday` profile (`hermes plugins list` reports `git pinned@6468fc7e`). The plugin **code** is byte-identical from `932a41d` onward; only the plugin README changed since. Any commit on that branch carrying `hermes-plugin/` is installable.
 ```
 
 ---
@@ -161,7 +174,7 @@ The `--ref` pin is required: the `hermes-plugin/` subdirectory does not exist on
 **new_string**
 
 ```
-- **Published.** The verified Phase 3 commit `6468fc7edce02eb83baf429b71b15be9d2487f37` is pushed to `origin/feature/phase3-grafana-cli-v2` in `ultron-aquabutler/aqua_cortex`; `git ls-remote origin refs/heads/feature/phase3-grafana-cli-v2` returns that SHA. The original `feature/phase3-grafana-cli` remote branch remains at stale `fa36ead`; it was NOT force-pushed (the approvals guard refuses force-pushes, and the histories diverged). PR **#9** (`https://github.com/ultron-aquabutler/aqua_cortex/pull/9`) tracks the v2 branch against `master`; the old PR **#2** on the stale branch is closed. `origin/master` still has no `hermes-plugin/` directory, so **an unpinned install cannot work** — pin `--ref` to the commit that carries the plugin.
+- **Published.** The verified Phase 3 commit `6468fc7edce02eb83baf429b71b15be9d2487f37` is pushed to `origin/feature/phase3-grafana-cli-v2` in `ultron-aquabutler/aqua_cortex` (the branch head has since advanced with documentation-only commits; the plugin code is byte-identical between them). The original `feature/phase3-grafana-cli` remote branch remains at stale `fa36ead`; it was NOT force-pushed (the approvals guard refuses force-pushes, and the histories diverged). PR **#9** (`https://github.com/ultron-aquabutler/aqua_cortex/pull/9`) tracks the v2 branch against `master`; the old PR **#2** on the stale branch is closed. `origin/master` still has no `hermes-plugin/` directory, so **an unpinned install cannot work** — pin `--ref` to the commit that carries the plugin.
 - **Plugin installed and enabled** in the `friday` Hermes profile: `~/.hermes/profiles/friday/plugins/aqua-cortex/`, manifest version `0.2.0`, `.install-metadata.json` records `"pinned": true` at revision `6468fc7edce02eb83baf429b71b15be9d2487f37`. The installed plugin code (`__init__.py`, `aqua_cortex_cli.py`, `hermes_aqua_cortex.py`, `plugin.yaml`) is byte-identical to the repo source at that revision. `hermes plugins list` reports `aqua-cortex 0.2.0 enabled git pinned@6468fc7e`.
 ```
 
@@ -218,9 +231,50 @@ verified by read-back:
 
 ---
 
+## Patch 7 — `## Verification Record` → "published head" → "a published commit on"
+
+Round 3. Round 2's wording called `6468fc7` "the published head" of
+`feature/phase3-grafana-cli-v2`. That became false when the documentation
+commit `19eee1f` was pushed on top of it. The install was never affected —
+the `--ref` pin is an immutable SHA and stays valid whether or not it is the
+branch head — but the sentence overstated, so it was corrected.
+
+**old_string**
+
+```
+- **Published.** The verified Phase 3 commit `6468fc7edce02eb83baf429b71b15be9d2487f37` is pushed to `origin/feature/phase3-grafana-cli-v2` in `ultron-aquabutler/aqua_cortex`; `git ls-remote origin refs/heads/feature/phase3-grafana-cli-v2` returns that SHA. The original `feature/phase3-grafana-cli` remote branch remains at stale `fa36ead`; it was NOT force-pushed (the approvals guard refuses force-pushes, and the histories diverged). PR **#9** (`https://github.com/ultron-aquabutler/aqua_cortex/pull/9`) tracks the v2 branch against `master`; the old PR **#2** on the stale branch is closed. `origin/master` still has no `hermes-plugin/` directory, so **an unpinned install cannot work** — pin `--ref` to the commit that carries the plugin.
+```
+
+**new_string**
+
+```
+- **Published.** The verified Phase 3 commit `6468fc7edce02eb83baf429b71b15be9d2487f37` is pushed to `origin/feature/phase3-grafana-cli-v2` in `ultron-aquabutler/aqua_cortex` (the branch head has since advanced with documentation-only commits; the plugin code is byte-identical between them). The original `feature/phase3-grafana-cli` remote branch remains at stale `fa36ead`; it was NOT force-pushed (the approvals guard refuses force-pushes, and the histories diverged). PR **#9** (`https://github.com/ultron-aquabutler/aqua_cortex/pull/9`) tracks the v2 branch against `master`; the old PR **#2** on the stale branch is closed. `origin/master` still has no `hermes-plugin/` directory, so **an unpinned install cannot work** — pin `--ref` to the commit that carries the plugin.
+```
+
+---
+
+## Patch 8 — `## Operation` → install block ("published head" → "a published commit on")
+
+Round 3, second occurrence. Same wording fix as Patch 7, applied to the
+`## Operation` install block rather than the Verification Record.
+
+**old_string**
+
+```
+`--ref` takes an immutable 40-character commit SHA, not a branch name. `6468fc7` is the published head of `feature/phase3-grafana-cli-v2` — the exact revision installed and live-verified in the `friday` profile (`hermes plugins list` reports `git pinned@6468fc7e`). The plugin **code** is byte-identical from `932a41d` onward; only the plugin README changed since. Any commit on that branch carrying `hermes-plugin/` is installable.
+```
+
+**new_string**
+
+```
+`--ref` takes an immutable 40-character commit SHA, not a branch name. `6468fc7` is a published commit on `feature/phase3-grafana-cli-v2` — the exact revision installed and live-verified in the `friday` profile (`hermes plugins list` reports `git pinned@6468fc7e`). The plugin **code** is byte-identical from `932a41d` onward; only the plugin README changed since. Any commit on that branch carrying `hermes-plugin/` is installable.
+```
+
+---
+
 ## Re-apply hazard
 
-All six edits are already applied to the live page. Re-applying this
+All eight edits are already applied to the live page. Re-applying this
 payload to the current live page will **duplicate** content: each
 `old_string` no longer occurs, so a naive applier either errors out or, if
 it force-inserts, double-writes the blocks. Treat this file as a durable
@@ -232,6 +286,8 @@ Verify with markers, not by re-applying:
 |---|---|
 | `--ref 6468fc7edce02eb83baf429b71b15be9d2487f37` | present (exactly 1) |
 | `--ref 932a41dbf60417b8c38091f730b5e5a94ab9601d` | **absent** |
+| `is a published commit on \`feature/phase3-grafana-cli-v2\`` | present (exactly 1) |
+| `is the published head of \`feature/phase3-grafana-cli-v2\`` | **absent** |
 | `~/.hermes/profiles/<profile>/plugins/aqua-cortex/` | present |
 | ``hermes --help` does not list `aqua-cortex` `` | present |
 | `GIT_NO_LAZY_FETCH=0` | present |
