@@ -9,17 +9,27 @@ documents.
 (vault-relative path — the vault is NOT a git repo, so there is no commit
 SHA to cite).
 
-**Status:** **already applied to the live vault on 2026-12-21** by Friday via
-`mcp__obsidian__patch_doc` (three surgical patches, verified: 47961 -> 48938
--> 49276 -> 51434 bytes). This file is the durable record of what was
-applied, in case the vault is ever rolled back or the page is reconciled
-from the repo.
+**Status:** **fully applied to the live vault on 2026-12-21** by Friday via
+`mcp__obsidian__patch_doc`. Six patches in two rounds, each verified by
+reading the page back through `mcp__obsidian__read_doc`:
 
-**What it documents:** that the Phase 3 plugin is now published and installed
-live, that the install requires a `--ref` pin, that `hermes --help` does not
-list plugin commands, that `ping` has its own exit code `1`, and — stated
-plainly — that a live authenticated query is still unproven because the
-Meilisearch master key is not reachable from the operator host.
+| Round | Patches | Verified size |
+|---|---|---|
+| 1 (publish + install) | 3 | 47961 → 48938 → 49276 → 51434 bytes |
+| 2 (live proof + SHA correction) | 3 | 52926 → 53362 → 53731 → 53891 bytes |
+
+The round-2 patches correct the `--ref` pin and the recorded installed
+revision from `932a41d` to `6468fc7` (the revision that is actually
+published, installed, and live-verified), and add PR #9 to the See Also
+list. The live page after round 2 is 635 lines / 53891 bytes.
+
+**What it documents:** that the Phase 3 plugin is published (PR #9), installed
+and enabled in the `friday` profile, that the install requires a `--ref` pin
+to an immutable commit SHA, that `hermes --help` does not list plugin
+commands, that `ping` has its own exit code `1`, that the live authenticated
+query IS proven, and — as a real operator trap — that the config fallback
+can point Meilisearch at a swarm-internal hostname that does not resolve off
+the swarm.
 
 ---
 
@@ -70,6 +80,7 @@ hermes aqua-cortex ping         # Meilisearch + embedding + chat health
 ```
 hermes aqua-cortex ping         # Meilisearch + embedding + chat health
 ```
+```
 
 **Exit codes:** `0` healthy, `1` (`ping` only — one or more of Meilisearch / embedding / chat failed; the failing check prints `FAIL (<reason>)`), `2` no matching context, `3` degraded (lexical-only search or extractive answer — see the stderr `WARNING`). The `1` is returned by `ping` alone; `query` and `snapshot` never return it.
 ```
@@ -100,9 +111,116 @@ hermes aqua-cortex ping         # Meilisearch + embedding + chat health
 
 ---
 
+## Patch 4 — `## Operation` → install block (`--ref` pin corrected to the published revision)
+
+Round 2. The round-1 pin (`932a41d`) was the commit reviewed by
+`t_d1803314`, but the revision that is actually **published, installed and
+live-verified** is `6468fc7` — the published head of
+`feature/phase3-grafana-cli-v2`. The plugin code is byte-identical between
+the two (only the plugin README changed), so the pin was documentation drift,
+not a functional defect. Corrected here so a reader who follows the page
+installs the exact revision this page verified.
+
+**old_string**
+
+```
+hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin \
+  --ref 932a41dbf60417b8c38091f730b5e5a94ab9601d --yes-deps
+hermes plugins enable aqua-cortex
+hermes aqua-cortex --help
+```
+
+The `--ref` pin is required: the `hermes-plugin/` subdirectory does not exist on `master`, so an unpinned install fails with "Plugin subdirectory 'hermes-plugin' does not exist in the repository." If the installing agent has `GIT_NO_LAZY_FETCH=1` set, add `GIT_NO_LAZY_FETCH=0` — Hermes installs plugins with a `--filter=blob:none` partial clone and the pinned checkout needs a lazy blob fetch.
+```
+
+**new_string**
+
+```
+hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin \
+  --ref 6468fc7edce02eb83baf429b71b15be9d2487f37 --yes-deps
+hermes plugins enable aqua-cortex
+hermes aqua-cortex --help
+```
+
+The `--ref` pin is required: the `hermes-plugin/` subdirectory does not exist on `master`, so an unpinned install fails with "Plugin subdirectory 'hermes-plugin' does not exist in the repository." If the installing agent has `GIT_NO_LAZY_FETCH=1` set, add `GIT_NO_LAZY_FETCH=0` — Hermes installs plugins with a `--filter=blob:none` partial clone and the pinned checkout needs a lazy blob fetch.
+
+`--ref` takes an immutable 40-character commit SHA, not a branch name. `6468fc7` is the published head of `feature/phase3-grafana-cli-v2` — the exact revision installed and live-verified in the `friday` profile (`hermes plugins list` reports `git pinned@6468fc7e`). The plugin **code** is byte-identical from `932a41d` onward; only the plugin README changed since. Any commit on that branch carrying `hermes-plugin/` is installable.
+```
+
+---
+
+## Patch 5 — `## Verification Record` → published revision, installed revision, PR #9
+
+**old_string**
+
+```
+- **Published.** The verified Phase 3 commit `932a41dbf60417b8c38091f730b5e5a94ab9601d` is pushed to `origin/feature/phase3-grafana-cli-v2` in `ultron-aquabutler/aqua_cortex`. The original `feature/phase3-grafana-cli` remote branch remains at stale `fa36ead`; it was NOT force-pushed (the approvals guard refuses force-pushes, and the histories diverged). `origin/master` still has no `hermes-plugin/` directory, so **an unpinned install cannot work** — pin `--ref` to the commit that carries the plugin.
+- **Plugin installed and enabled** in the `friday` Hermes profile: `~/.hermes/profiles/friday/plugins/aqua-cortex/`, manifest version `0.2.0`, `.install-metadata.json` records `"pinned": true` at revision `932a41db…`. The installed files are byte-identical to the repo source. `hermes plugins list` reports `aqua-cortex 0.2.0 enabled git pinned@932a41db`.
+```
+
+**new_string**
+
+```
+- **Published.** The verified Phase 3 commit `6468fc7edce02eb83baf429b71b15be9d2487f37` is pushed to `origin/feature/phase3-grafana-cli-v2` in `ultron-aquabutler/aqua_cortex`; `git ls-remote origin refs/heads/feature/phase3-grafana-cli-v2` returns that SHA. The original `feature/phase3-grafana-cli` remote branch remains at stale `fa36ead`; it was NOT force-pushed (the approvals guard refuses force-pushes, and the histories diverged). PR **#9** (`https://github.com/ultron-aquabutler/aqua_cortex/pull/9`) tracks the v2 branch against `master`; the old PR **#2** on the stale branch is closed. `origin/master` still has no `hermes-plugin/` directory, so **an unpinned install cannot work** — pin `--ref` to the commit that carries the plugin.
+- **Plugin installed and enabled** in the `friday` Hermes profile: `~/.hermes/profiles/friday/plugins/aqua-cortex/`, manifest version `0.2.0`, `.install-metadata.json` records `"pinned": true` at revision `6468fc7edce02eb83baf429b71b15be9d2487f37`. The installed plugin code (`__init__.py`, `aqua_cortex_cli.py`, `hermes_aqua_cortex.py`, `plugin.yaml`) is byte-identical to the repo source at that revision. `hermes plugins list` reports `aqua-cortex 0.2.0 enabled git pinned@6468fc7e`.
+```
+
+---
+
+## Patch 6 — `## See Also` → add PR #9
+
+**old_string**
+
+```
+- PR #7 (merged 2026-12-15 — real-token chunk budget + fatal refusal handling): https://github.com/ultron-aquabutler/aqua_cortex/pull/7
+```
+
+**new_string**
+
+```
+- PR #7 (merged 2026-12-15 — real-token chunk budget + fatal refusal handling): https://github.com/ultron-aquabutler/aqua_cortex/pull/7
+- PR #9 (open — Phase 3 Grafana panel + `hermes aqua-cortex` CLI plugin, published + installed live): https://github.com/ultron-aquabutler/aqua_cortex/pull/9
+```
+
+---
+
+## Live-proof correction (recorded in the live page, not a separate patch)
+
+The round-1 payload text said **"Live query NOT yet proven."** That was
+true when written and is now **false** — the live authenticated query was
+subsequently proven. The live page's `## Verification Record` now carries the
+corrected bullets, which were applied via `mcp__obsidian__patch_doc` and
+verified by read-back:
+
+- **Live query PROVEN 2026-12-21.** `ping` exits `0` (`meili : OK (514 docs
+  in 'aqua_cortex')`, `embed : OK (dim=1536)`, `chat : OK (model 'fast')`);
+  `query "how does Inter-VLAN routing work"` exits `0` and prints answer
+  text plus 5 `doc_path#anchor` citations; `snapshot` exits `0` and emits
+  the Grafana-datasource JSON (18925 bytes).
+- **The scoped key cannot search.** The home-swarm scoped credential
+  `/var/lib/aqua_cortex/keys/linker_key` reads `stats` (200) and `documents`
+  (200) but `POST /indexes/aqua_cortex/search` returns **403
+  invalid_api_key** — it holds no `search` action. The live query therefore
+  needs the Meilisearch master key. Neither credential was printed, copied
+  to disk, or written into any commit; both were streamed from their owning
+  host straight into the CLI's process environment.
+- **Config-fallback trap (a real operator trap).** The plugin resolves its
+  config as `$AQUA_CORTEX_CONFIG` -> `aqua_cortex.toml` beside the plugin ->
+  `~/aqua_cortex/aqua_cortex.toml`. An **installed** plugin ships no TOML
+  beside it, so it falls through to that last path, where a checkout on an
+  older branch still carries the swarm-internal
+  `meili_url = "http://docker-tools_meilisearch:7700"`. The symptom is
+  `meili : FAIL ([Errno -3] Temporary failure in name resolution)` while
+  `embed` and `chat` both succeed — it reads as a network fault but is a
+  config fault. Fix: export
+  `HERMES_AQUA_CORTEX_MEILI_URL="https://meili.loc.wallacearizona.us"`.
+  Documented in both READMEs.
+
+---
+
 ## Re-apply hazard
 
-All three edits are already applied to the live page. Re-applying this
+All six edits are already applied to the live page. Re-applying this
 payload to the current live page will **duplicate** content: each
 `old_string` no longer occurs, so a naive applier either errors out or, if
 it force-inserts, double-writes the blocks. Treat this file as a durable
@@ -112,14 +230,13 @@ Verify with markers, not by re-applying:
 
 | Marker | Expected |
 |---|---|
-| `--ref 932a41dbf60417b8c38091f730b5e5a94ab9601d` | present |
+| `--ref 6468fc7edce02eb83baf429b71b15be9d2487f37` | present (exactly 1) |
+| `--ref 932a41dbf60417b8c38091f730b5e5a94ab9601d` | **absent** |
 | `~/.hermes/profiles/<profile>/plugins/aqua-cortex/` | present |
 | ``hermes --help` does not list `aqua-cortex` `` | present |
 | `GIT_NO_LAZY_FETCH=0` | present |
-| `` `1` (`ping` only `` | present |
-| `kanban `t_1dcf3264`` | present |
-| `feature/phase3-grafana-cli-v2` | present |
-| `Live query NOT yet proven` | present |
-| `copies the directory to `~/.hermes/plugins/hermes-plugin/`` | **absent** (superseded) |
-
-Live page byte count after these patches: **51434**.
+| `Live query PROVEN 2026-12-21` | present (exactly 1) |
+| `Live query NOT yet proven` | **absent** |
+| `git pinned@6468fc7e` | present |
+| `git pinned@932a41db` | **absent** |
+| `pull/9` | present (exactly 2 — Published bullet + See Also) |

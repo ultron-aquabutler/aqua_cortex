@@ -238,10 +238,17 @@ CLI exposes a real `hermes aqua-cortex` command:
 # does not exist on `master`, so an unpinned install fails with
 # "Plugin subdirectory 'hermes-plugin' does not exist in the repository."
 hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin \
-  --ref 932a41dbf60417b8c38091f730b5e5a94ab9601d --yes-deps
+  --ref 6468fc7edce02eb83baf429b71b15be9d2487f37 --yes-deps
 hermes plugins enable aqua-cortex
 hermes aqua-cortex --help
 ```
+
+> `--ref` takes an immutable 40-character commit SHA (not a branch name).
+> `6468fc7` is the published head of `feature/phase3-grafana-cli-v2` — the
+> exact revision that is installed and live-verified in the `friday` profile
+> (`hermes plugins list` → `git pinned@6468fc7e`). The plugin **code** is
+> byte-identical from `932a41d` onward; only this README changed since. Any
+> commit on that branch carrying `hermes-plugin/` is installable.
 
 > `hermes --help` does **not** list `aqua-cortex`. Hermes defers plugin CLI
 > discovery until it sees an unknown first argument (`_plugin_cli_discovery_needed`
@@ -253,6 +260,21 @@ hermes aqua-cortex --help
 > partial clone, and checking out the pinned revision needs a lazy blob fetch
 > that the variable forbids.
 
+> **Config-fallback trap.** The plugin finds its config in this order:
+> `$AQUA_CORTEX_CONFIG`, then `aqua_cortex.toml` next to the plugin
+> directory, then `~/aqua_cortex/aqua_cortex.toml`. An **installed** plugin
+> has no TOML beside it, so it falls through to that last path — and on a
+> host where `~/aqua_cortex/` is a checkout on an older branch, that file can
+> carry the swarm-internal `meili_url` (`http://docker-tools_meilisearch:7700`),
+> which does not resolve off the swarm. The symptom is
+> `meili : FAIL ([Errno -3] Temporary failure in name resolution)` while
+> `embed` and `chat` succeed — it looks like a network fault but is a config
+> fault. Pin the endpoint explicitly:
+>
+> ```bash
+> export HERMES_AQUA_CORTEX_MEILI_URL="https://meili.loc.wallacearizona.us"
+> ```
+
 Three subcommands:
 
 | Subcommand | Purpose |
@@ -260,6 +282,17 @@ Three subcommands:
 | `hermes aqua-cortex query "<question>"` | Hybrid-search the joined index, prompt the llama.cpp chat router, print a citation-bearing answer |
 | `hermes aqua-cortex snapshot` | Emit the same JSON blob the Grafana panel reads (useful for the cron-driven import path) |
 | `hermes aqua-cortex ping` | Sanity-check Meilisearch + the embedding router + the chat router |
+
+**Exit codes:**
+
+| Code | Meaning |
+|---|---|
+| `0` | Healthy run: hybrid search, model-generated answer |
+| `1` | `ping` only — one or more of Meilisearch / embedding / chat failed. The failing check prints `FAIL (<reason>)` on stdout. |
+| `2` | No matching context in the index |
+| `3` | **Degraded run** — lexical-only search or extractive answer (see below) |
+
+The `1` is returned by `ping` alone; `query` and `snapshot` never return it.
 
 The `query` subcommand uses **two endpoint roles**, which the old
 single `llama_url`/`llama_model` pair could not express:
@@ -330,17 +363,23 @@ overrides are documented in
   invocation (mirroring `hermes_cli.main._attach_plugin_cli_command`).
   Where the Hermes source tree is present they also run Hermes' own
   `validate_plugin_dir` against the plugin directory.
-- `hermes aqua-cortex ping` — **NOT yet verified live.** The CLI is
-  installed and registered (see below), but `ping` exits `1` with
-  `no Meilisearch master key available` on any host that does not already
-  mount the key. The key is a Docker secret on the home swarm; it is never
-  printed by this CLI.
-- `hermes aqua-cortex query "what is the mosquitto cluster topology"` —
-  **NOT yet verified live.** Same blocker: the Meilisearch index requires
-  auth (unauthenticated search returns HTTP 401). The offline suite in
-  `tests/test_cli_smoke.py` proves the request shape, the role split, the
-  degraded markers and the citation formats against fake routers; it does
-  not prove the live index answers.
+- `hermes aqua-cortex ping` — **verified live 2026-12-21** against the
+  real home-swarm Meilisearch, embedding router and chat router:
+  `meili : OK (514 docs in 'aqua_cortex')`, `embed : OK (dim=1536)`,
+  `chat : OK (model 'fast')`, exit `0`.
+- `hermes aqua-cortex query "how does Inter-VLAN routing work"` —
+  **verified live 2026-12-21**, exit `0`, prints answer text and 5 source
+  citations (`doc_path#anchor` form, e.g.
+  `Networking/Inter-VLAN-Routing.md#-regression-flag`).
+- `hermes aqua-cortex snapshot` — **verified live 2026-12-21**, exit `0`,
+  emits the Grafana-datasource JSON (18925 bytes).
+
+  **Two operator prerequisites are not optional.** (1) The Meilisearch
+  master key must be supplied (`HERMES_AQUA_CORTEX_MEILI_API_KEY`, or a
+  key file via `HERMES_AQUA_CORTEX_MEILI_KEY_FILE`); unauthenticated search
+  returns HTTP 401. The CLI never prints a key. (2) The `meili_url` must
+  be the public endpoint — see the config-fallback trap below, which
+  otherwise fails with a DNS error that looks like a network fault.
 
 The panel's rows were verified offline by replaying the plugin's own
 evaluation path (`jsonpath-plus` 10.3.0 with `eval: false`, `jsonata`

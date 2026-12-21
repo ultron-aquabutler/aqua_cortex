@@ -46,7 +46,7 @@ The plugin lives in `hermes-plugin/` in this repo and carries a native
 #    `master`, so an unpinned install fails with
 #    "Plugin subdirectory 'hermes-plugin' does not exist in the repository."
 hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin \
-  --ref 932a41dbf60417b8c38091f730b5e5a94ab9601d --yes-deps
+  --ref 6468fc7edce02eb83baf429b71b15be9d2487f37 --yes-deps
 
 # 2. enable it
 hermes plugins enable aqua-cortex
@@ -71,6 +71,21 @@ profile's `HERMES_HOME`, not the global `~/.hermes/plugins/`) and
 > to the install command. Hermes installs plugins with a `--filter=blob:none`
 > partial clone, and checking out the pinned revision needs a lazy blob fetch
 > that the variable forbids.
+
+> **Config-fallback trap.** The plugin finds its config in this order:
+> `$AQUA_CORTEX_CONFIG`, then `aqua_cortex.toml` next to the plugin
+> directory, then `~/aqua_cortex/aqua_cortex.toml`. An **installed** plugin
+> has no TOML beside it, so it falls through to that last path — and on a
+> host where `~/aqua_cortex/` is a checkout on an older branch, that file can
+> carry the swarm-internal `meili_url` (`http://docker-tools_meilisearch:7700`),
+> which does not resolve off the swarm. The symptom is
+> `meili : FAIL ([Errno -3] Temporary failure in name resolution)` while
+> `embed` and `chat` succeed — it looks like a network fault but is a config
+> fault. Pin the endpoint explicitly:
+>
+> ```bash
+> export HERMES_AQUA_CORTEX_MEILI_URL="https://meili.loc.wallacearizona.us"
+> ```
 
 > The plugin directory name must not start with `_` — Hermes skips
 > underscore-prefixed plugin directories during discovery.
@@ -191,10 +206,17 @@ tried. It never prints a key value.
 
 ```bash
 $ hermes aqua-cortex ping
-meili  : OK (2061 docs in 'aqua_cortex')
+meili  : OK (514 docs in 'aqua_cortex')
 embed  : OK (dim=1536, https://embed.loc.wallacearizona.us)
 chat   : OK (model 'fast', https://llama.loc.wallacearizona.us)
 ```
+
+Verified live 2026-12-21 against the home swarm (exit `0`).
+
+A live `query` also needs the key. Supply it via
+`HERMES_AQUA_CORTEX_MEILI_API_KEY`, or point
+`HERMES_AQUA_CORTEX_MEILI_KEY_FILE` at a file holding it — unauthenticated
+search returns HTTP 401. The CLI never prints a key value.
 
 On a host that cannot reach the Meilisearch master key, `ping` exits `1`
 and prints the reason instead of the `OK` lines above:
