@@ -118,8 +118,8 @@ def run(cfg: IndexerConfig) -> int:
     meili.ensure_index()
 
     embedder = Embedder(
-        base_url=cfg.llama_url,
-        model=cfg.llama_model,
+        base_url=cfg.embed_url,
+        model=cfg.embed_model,
         dim=cfg.embed_dim,
         batch_size=cfg.embed_batch_size,
     )

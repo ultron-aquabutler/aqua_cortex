@@ -23,15 +23,27 @@ vault_paths = [
   "/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/30-AquaButler",
 ]
 
-# llama.cpp /v1/embeddings endpoint (OpenAI-compatible). Use the
-# Traefik-fronted embedding router; llama.loc is chat-only and does not serve
-# /v1/embeddings.
-llama_url  = "https://embed.loc.wallacearizona.us"
-llama_model = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+# --- Embedding role: POST {embed_url}/v1/embeddings (OpenAI-compatible) ---
+# The home swarm runs a dedicated embedding router at embed.loc. llama.loc is
+# chat-only and does NOT serve /v1/embeddings, so the two roles need
+# separate endpoints. `llama_url` / `llama_model` are deprecated aliases of
+# these two keys (embedding role) and still load.
+embed_url  = "https://embed.loc.wallacearizona.us"
+embed_model = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
 
-# Meilisearch on the home swarm (docker-tools stack). The master key is
-# mounted as a Docker secret at /run/secrets/meili_master_key.
-meili_url   = "http://docker-tools_meilisearch:7700"
+# --- Chat role: POST {chat_url}/v1/chat/completions -----------------------
+# llama.loc's router serves the aliases `fast` (Qwen2.5-1.5B-Instruct-Q4_K_M)
+# and `general` (Qwen3-30B-A3B). The raw GGUF filename is NOT a servable
+# model id there — it answers HTTP 400 "model '...' not found".
+chat_url   = "https://llama.loc.wallacearizona.us"
+chat_model = "fast"
+
+# Meilisearch (docker-tools stack). The public HTTPS endpoint is the default
+# because it resolves from the operator terminal, CI, and swarm containers
+# alike; the swarm-internal overlay name (docker-tools_meilisearch) does not
+# resolve outside the overlay. The master key is mounted as a Docker secret
+# at /run/secrets/meili_master_key.
+meili_url   = "https://meili.loc.wallacearizona.us"
 meili_index = "aqua_cortex"
 meili_key_file = "/run/secrets/meili_master_key"
 

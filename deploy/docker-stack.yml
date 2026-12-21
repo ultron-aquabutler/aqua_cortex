@@ -51,8 +51,11 @@ services:
       # inside the container (cortex/embedder.py + cortex/meili.py both
       # use httpx.AsyncClient(verify=False)); switch to verify=True if
       # you ever ship a production CA into the image.
-      LLAMA_URL: "https://embed.loc.wallacearizona.us"
-      LLAMA_MODEL: "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+      # Embedding role only. The stack embeds; it never chats. EMBED_URL /
+      # EMBED_MODEL are the current names; the older LLAMA_URL / LLAMA_MODEL
+      # env names still load as deprecated aliases of these two.
+      EMBED_URL: "https://embed.loc.wallacearizona.us"
+      EMBED_MODEL: "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
       EMBED_DIM: "1536"
       MEILI_URL: "https://meili.loc.wallacearizona.us"
       MEILI_INDEX: "aqua_cortex"

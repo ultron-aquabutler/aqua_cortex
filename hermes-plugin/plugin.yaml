@@ -1,0 +1,10 @@
+name: aqua-cortex
+version: 0.2.0
+description: "Query the aqua_cortex RAG index from the Hermes CLI. `hermes aqua-cortex query \"<question>\"` runs a hybrid Meilisearch search (embed.loc vectors + lexical) against the aqua_cortex index, answers with the llama.loc chat router (alias `fast`), and prints deterministic citations (`doc_path#anchor`, `kanban:t_<hex>`, `swarm:<service>=<state>`). Also provides `snapshot` (Grafana datasource JSON) and `ping` (Meilisearch + embedding + chat health). Degraded runs are loud: exit 3 with a `[lexical-only]` / `[extractive]` marker."
+author: ultron-aquabutler
+kind: standalone
+platforms:
+  - linux
+  - macos
+provides_tools: []
+provides_hooks: []

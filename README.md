@@ -217,39 +217,59 @@ the import recipe.
 
 ### Lane B — `hermes aqua-cortex` CLI
 
-Terminal surface for fast lookup. Drop
-[`hermes-plugin/hermes_aqua_cortex.py`](hermes-plugin/hermes_aqua_cortex.py)
-on `$PATH` (e.g. `~/.local/bin/hermes-aqua-cortex`) and the `hermes`
-CLI auto-discovers it as `hermes aqua-cortex`. Three subcommands:
+Terminal surface for fast lookup, shipped as a **native Hermes user
+plugin** (manifest: [`hermes-plugin/plugin.yaml`](hermes-plugin/plugin.yaml),
+registration via `ctx.register_cli_command`). Install it and the `hermes`
+CLI exposes a real `hermes aqua-cortex` command:
+
+```bash
+hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin
+hermes plugins enable aqua-cortex
+hermes aqua-cortex --help
+```
+
+Three subcommands:
 
 | Subcommand | Purpose |
 |------------|---------|
-| `hermes aqua-cortex query "<question>"` | Hybrid-search the joined index, prompt the existing llama.cpp server, print a citation-bearing answer |
+| `hermes aqua-cortex query "<question>"` | Hybrid-search the joined index, prompt the llama.cpp chat router, print a citation-bearing answer |
 | `hermes aqua-cortex snapshot` | Emit the same JSON blob the Grafana panel reads (useful for the cron-driven import path) |
-| `hermes aqua-cortex ping` | Sanity-check Meilisearch + llama.cpp reachability |
+| `hermes aqua-cortex ping` | Sanity-check Meilisearch + the embedding router + the chat router |
 
-The `query` subcommand:
+The `query` subcommand uses **two endpoint roles**, which the old
+single `llama_url`/`llama_model` pair could not express:
 
-1. Hybrid-searches `https://meili.loc.wallacearizona.us/indexes/aqua_cortex/search`
-   with lexical `q` + dense `vector` (both from the same question).
-2. Sends the top 5 chunks (configurable via `HERMES_AQUA_CORTEX_TOP_K`) to
-   the existing `https://llama.loc.wallacearizona.us/v1/chat/completions`
-   with a "answer using ONLY the cited chunks" system prompt.
-3. Parses citations out of chunk metadata deterministically — the LLM
+1. Embeds the question via the **embedding role** —
+   `https://embed.loc.wallacearizona.us/v1/embeddings`
+   (`Qwen2.5-1.5B-Instruct-Q4_K_M.gguf`, 1536-dim).
+2. Hybrid-searches `https://meili.loc.wallacearizona.us/indexes/aqua_cortex/search`
+   with lexical `q` **and** the dense `vector` **and** the `hybrid`
+   parameter block.
+3. Sends the top 5 chunks (configurable via `HERMES_AQUA_CORTEX_TOP_K`) to
+   the **chat role** — `https://llama.loc.wallacearizona.us/v1/chat/completions`
+   using the router alias `fast` — with an "answer using ONLY the cited
+   chunks" system prompt. The raw GGUF filename is **not** a servable model
+   id on that host (HTTP 400 `model '...' not found`).
+4. Parses citations out of chunk metadata deterministically — the LLM
    cannot inject fake sources.
-4. Falls back to an extractive answer when the LLM goes degenerate
-   (Qwen2.5-1.5B occasionally loops); the Sources block is always emitted.
+
+**Degraded runs are loud, never silent.** If the embedding call fails the
+search drops to lexical-only and the request body carries no
+`vector`/`hybrid`; if the chat call fails (or the model output is
+degenerate) the answer is the deterministic extractive fallback. Either
+way stderr carries a `WARNING`, stdout carries a `[lexical-only]` /
+`[extractive]` marker, and the exit code is `3` — a degraded run cannot be
+mistaken for a healthy one (`0`) or for "no hits" (`2`).
 
 Sample output:
 
 ```
 $ hermes aqua-cortex query "what is the mosquitto cluster topology"
-Top matching context (LLM output was untrustworthy; using extractive fallback):
-
-[Mosquitto — MQTT Topic Hierarchy] ...
+The Mosquitto cluster runs two independent broker instances behind a
+Traefik TCP load balancer on Aqua Swarm. (1)
 
 Sources:
-  - Mosquitto/index.md#-mqtt-topic-hierarchy
+  - Homelab/30-AquaButler/Mosquitto/index.md#cluster-topology
   - kanban:t_6823b7e9
   - swarm:mosquitto_broker-aqua1=1/1
 ```
@@ -270,10 +290,23 @@ overrides are documented in
   the computed `age_days` column. The path assertions are evaluated
   against the committed example snapshot, so a regression that would
   render an empty table fails the suite.
-- `tests/test_cli_smoke.py` — 3 tests pass against fake Meilisearch +
-  fake llama.cpp on free localhost ports (offline / no live state).
-- `hermes aqua-cortex ping` against the live home swarm — `meili : OK
-  (2061 docs)`, `llama : OK (dim=1536)`.
+- `tests/test_cli_smoke.py` — 14 tests pass against a fake Meilisearch, a
+  fake **embedding** router and a fake **chat** router on separate free
+  localhost ports (offline / no live state). The fakes record the real
+  request bodies, so the suite asserts that the search body actually
+  carries `vector` + `hybrid`, that the embedding and chat roles land on
+  different hosts, and that an embedding failure yields a lexical-only
+  body with a `[lexical-only]` marker and exit code 3 (never a silent
+  "hybrid" claim).
+- `tests/test_plugin_registration.py` — 9 tests pass. They assert the
+  native manifest, that `register(ctx)` registers a top-level
+  `aqua-cortex` command via `ctx.register_cli_command`, and that the
+  registered parser behaves like a real `hermes aqua-cortex query "..."`
+  invocation (mirroring `hermes_cli.main._attach_plugin_cli_command`).
+  Where the Hermes source tree is present they also run Hermes' own
+  `validate_plugin_dir` against the plugin directory.
+- `hermes aqua-cortex ping` against the live home swarm — `meili : OK`,
+  `embed : OK (dim=1536)`, `chat : OK (model 'fast')`.
 - `hermes aqua-cortex query "what is the mosquitto cluster topology"`
   exits 0, prints answer text, prints ≥1 source citation (a doc path,
   a `kanban:t_<hex>` line, and a `swarm:<svc>=<state>` line).
