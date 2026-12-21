@@ -203,17 +203,28 @@ Both ship as part of this repo; neither deploys a new service.
 Extends the existing home-swarm Grafana service. The panel JSON lives at
 `grafana/aqua_cortex_panel.json` and ships three table sub-panels:
 
-| Sub-panel | Source field(s) | What it shows |
-|-----------|-----------------|---------------|
-| **Doc vs Running** | `linked_services`, `live_state` | Each service's documented / running flags + swarm state |
-| **Doc Freshness** | `indexed_at`, git last-modified | Days since a doc was re-indexed; cells > 30 days go red |
-| **Recent Activity** | `indexed_at`, `source`, `doc_title` | Last 50 indexed chunks, newest first |
+Each sub-panel reads one section of the snapshot, and the row keys below are
+the **snapshot** keys the panel's JSONPath expressions actually read
+(`grafana/aqua_cortex_panel.json`) — not the Phase-2 index-chunk fields.
+
+| Sub-panel | Snapshot section | Row keys read by the panel | What it shows |
+|-----------|------------------|-----------------------------|---------------|
+| **Doc vs Running** | `doc_vs_running` | `service`, `documented`, `running`, `swarm_state`, `stack` | Each service's documented / running flags + swarm state + stack |
+| **Doc Freshness** | `doc_freshness` | `service`, `doc_path`, `doc_title`, `oldest_doc_indexed_at`, `last_compose_change` (+ computed `age_days`) | Days since a doc was re-indexed; cells > 30 days go red |
+| **Recent Activity** | `recent_activity` | `when`, `source`, `service`, `summary`, `doc_path` | Last 50 indexed chunks, newest first |
 
 The panel reads from the cortex snapshot — a flat JSON blob that lives at
 `grafana/aqua_cortex_snapshot.example.json` (committed reference) or is
 regenerated live via `hermes aqua-cortex snapshot`. See
 [`deploy/grafana-import-notes.md`](deploy/grafana-import-notes.md) for
 the import recipe.
+
+> **The live Grafana does not have the JSON API datasource installed.** Until
+> `marcusolsson-json-datasource` (pin **v1.3.24**) is installed and the
+> snapshot is imported, the panels render **"No data"** even though the
+> snapshot JSON is perfectly valid. Install the plugin *before* importing the
+> dashboard, and create the datasource *before* the import — a panel bound to
+> a UID that resolves to nothing renders empty.
 
 ### Lane B — `hermes aqua-cortex` CLI
 
@@ -223,10 +234,24 @@ registration via `ctx.register_cli_command`). Install it and the `hermes`
 CLI exposes a real `hermes aqua-cortex` command:
 
 ```bash
-hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin
+# Pin to the commit that carries the plugin. The subdirectory `hermes-plugin/`
+# does not exist on `master`, so an unpinned install fails with
+# "Plugin subdirectory 'hermes-plugin' does not exist in the repository."
+hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin \
+  --ref 932a41dbf60417b8c38091f730b5e5a94ab9601d --yes-deps
 hermes plugins enable aqua-cortex
 hermes aqua-cortex --help
 ```
+
+> `hermes --help` does **not** list `aqua-cortex`. Hermes defers plugin CLI
+> discovery until it sees an unknown first argument (`_plugin_cli_discovery_needed`
+> in `hermes_cli/main.py`), so a bare `hermes --help` skips plugin loading
+> entirely. `hermes aqua-cortex --help` is the check that proves registration.
+
+> If your agent runs with `GIT_NO_LAZY_FETCH=1` set, add `GIT_NO_LAZY_FETCH=0`
+> to the install command. Hermes installs plugins with a `--filter=blob:none`
+> partial clone, and checking out the pinned revision needs a lazy blob fetch
+> that the variable forbids.
 
 Three subcommands:
 
@@ -279,7 +304,7 @@ linker use, so a single edit covers all three surfaces. Per-call env
 overrides are documented in
 [`hermes-plugin/README.md`](hermes-plugin/README.md).
 
-### Phase 3 acceptance (Lane A verified 2026-11-30)
+### Phase 3 acceptance (Lane A offline-verified 2026-11-30; Lane B live install verified 2026-12-21)
 
 - `tests/test_panel_json.py` — 42 tests pass. Validates the Grafana
   export shape (`schemaVersion`, `__inputs`, `__requires`, ≥3 table
@@ -305,11 +330,17 @@ overrides are documented in
   invocation (mirroring `hermes_cli.main._attach_plugin_cli_command`).
   Where the Hermes source tree is present they also run Hermes' own
   `validate_plugin_dir` against the plugin directory.
-- `hermes aqua-cortex ping` against the live home swarm — `meili : OK`,
-  `embed : OK (dim=1536)`, `chat : OK (model 'fast')`.
-- `hermes aqua-cortex query "what is the mosquitto cluster topology"`
-  exits 0, prints answer text, prints ≥1 source citation (a doc path,
-  a `kanban:t_<hex>` line, and a `swarm:<svc>=<state>` line).
+- `hermes aqua-cortex ping` — **NOT yet verified live.** The CLI is
+  installed and registered (see below), but `ping` exits `1` with
+  `no Meilisearch master key available` on any host that does not already
+  mount the key. The key is a Docker secret on the home swarm; it is never
+  printed by this CLI.
+- `hermes aqua-cortex query "what is the mosquitto cluster topology"` —
+  **NOT yet verified live.** Same blocker: the Meilisearch index requires
+  auth (unauthenticated search returns HTTP 401). The offline suite in
+  `tests/test_cli_smoke.py` proves the request shape, the role split, the
+  degraded markers and the citation formats against fake routers; it does
+  not prove the live index answers.
 
 The panel's rows were verified offline by replaying the plugin's own
 evaluation path (`jsonpath-plus` 10.3.0 with `eval: false`, `jsonata`

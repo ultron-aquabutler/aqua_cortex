@@ -41,8 +41,12 @@ The plugin lives in `hermes-plugin/` in this repo and carries a native
 `plugin.yaml` manifest.
 
 ```bash
-# 1. install the plugin from git (subdir = the plugin directory)
-hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin
+# 1. install the plugin from git (subdir = the plugin directory).
+#    Pin the commit: the `hermes-plugin/` subdirectory does not exist on
+#    `master`, so an unpinned install fails with
+#    "Plugin subdirectory 'hermes-plugin' does not exist in the repository."
+hermes plugins install https://github.com/ultron-aquabutler/aqua_cortex.git/hermes-plugin \
+  --ref 932a41dbf60417b8c38091f730b5e5a94ab9601d --yes-deps
 
 # 2. enable it
 hermes plugins enable aqua-cortex
@@ -53,9 +57,20 @@ hermes aqua-cortex ping
 ```
 
 `hermes plugins install` copies the directory to
-`~/.hermes/plugins/hermes-plugin/` and `hermes plugins enable aqua-cortex`
-adds it to the enabled allow-list. After that, `hermes --help` lists
-`aqua-cortex` and `hermes aqua-cortex query "..."` runs.
+`~/.hermes/profiles/<profile>/plugins/aqua-cortex/` (under the active
+profile's `HERMES_HOME`, not the global `~/.hermes/plugins/`) and
+`hermes plugins enable aqua-cortex` adds it to the enabled allow-list.
+
+> `hermes --help` does **not** list `aqua-cortex`. Hermes defers plugin CLI
+> discovery until it sees an unknown first argument
+> (`_plugin_cli_discovery_needed` in `hermes_cli/main.py`), so a bare
+> `hermes --help` skips plugin loading entirely. `hermes aqua-cortex --help`
+> is the check that proves registration.
+
+> If your agent runs with `GIT_NO_LAZY_FETCH=1` set, add `GIT_NO_LAZY_FETCH=0`
+> to the install command. Hermes installs plugins with a `--filter=blob:none`
+> partial clone, and checking out the pinned revision needs a lazy blob fetch
+> that the variable forbids.
 
 > The plugin directory name must not start with `_` — Hermes skips
 > underscore-prefixed plugin directories during discovery.
@@ -86,6 +101,7 @@ the `cortex` package, so it keeps working from `~/.hermes/plugins/`.
 | Code | Meaning |
 |---|---|
 | `0` | Healthy run: hybrid search, model-generated answer |
+| `1` | `ping` only — one or more of Meilisearch / embedding / chat failed. The failing check prints `FAIL (<reason>)` on stdout. |
 | `2` | No matching context in the index |
 | `3` | **Degraded run** — see below |
 
@@ -175,9 +191,18 @@ tried. It never prints a key value.
 
 ```bash
 $ hermes aqua-cortex ping
-meili  : OK (524 docs in 'aqua_cortex')
+meili  : OK (2061 docs in 'aqua_cortex')
 embed  : OK (dim=1536, https://embed.loc.wallacearizona.us)
 chat   : OK (model 'fast', https://llama.loc.wallacearizona.us)
+```
+
+On a host that cannot reach the Meilisearch master key, `ping` exits `1`
+and prints the reason instead of the `OK` lines above:
+
+```
+hermes aqua-cortex: no Meilisearch master key available.
+  Set HERMES_AQUA_CORTEX_MEILI_API_KEY, or point HERMES_AQUA_CORTEX_MEILI_KEY_FILE /
+  MEILI_KEY_FILE at a file holding the key (tried '/run/secrets/meili_master_key').
 ```
 
 ## Tests
