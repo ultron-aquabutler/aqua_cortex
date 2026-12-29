@@ -270,7 +270,7 @@ class SmokeIndexTest(unittest.TestCase):
         # Fixture-specific TOML with chunk_tokens=100 so 5 small files emit
         # ≥ 20 chunks (each file is several hundred bytes; budget 100 tokens
         # = 400 chars per chunk → each file ~3-5 chunks).
-        fixture_cfg = repo_root / "tests" / "fixtures" / "aqua_cortex.test.toml"
+        fixture_cfg = repo_root / "tests" / "fixtures" / "hermes_memory_cortex.test.toml"
         fixture_cfg.write_text(
             f"""[indexer]
 application = "smoke"
@@ -339,7 +339,7 @@ class SuccessMarkerTest(unittest.TestCase):
     def test_writes_success_marker(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent
         fixtures = repo_root / "tests" / "fixtures" / "vault"
-        fixture_cfg = repo_root / "tests" / "fixtures" / "aqua_cortex.test.toml"
+        fixture_cfg = repo_root / "tests" / "fixtures" / "hermes_memory_cortex.test.toml"
 
         marker_dir = Path(tempfile.mkdtemp(prefix="aqua_cortex_marker_"))
         try:

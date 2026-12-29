@@ -20,7 +20,7 @@ Run after `index_obsidian.py`:
 Env / config overrides (see cortex/config.py for the full list, which is
 shared with the indexer):
 
-    AQUA_CORTEX_CONFIG    path to aqua_cortex.toml
+    HERMES_MEMORY_CORTEX_CONFIG    path to hermes_memory_cortex.toml
     AQUA_CORTEX_BOARD     kanban board slug (default "aquabutlers")
     AQUA_CORTEX_REPO      path to AquaButler-Server clone
     AQUA_CORTEX_SWARM     docker context name (default "aqua-swarm")
@@ -382,11 +382,11 @@ def run(cfg: IndexerConfig) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="aqua_cortex_link")
+    parser = argparse.ArgumentParser(prog="hermes_memory_cortex_link")
     parser.add_argument(
         "--config",
-        default=os.environ.get("AQUA_CORTEX_CONFIG"),
-        help="path to aqua_cortex.toml",
+        default=os.environ.get("HERMES_MEMORY_CORTEX_CONFIG") or os.environ.get("AQUA_CORTEX_CONFIG"),
+        help="path to hermes_memory_cortex.toml",
     )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)

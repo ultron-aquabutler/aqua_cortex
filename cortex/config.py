@@ -1,4 +1,4 @@
-"""Config loader. Reads aqua_cortex.toml from the repo root (or path in $AQUA_CORTEX_CONFIG)."""
+"""Config loader. Reads hermes_memory_cortex.toml from the repo root (or path in $AQUA_CORTEX_CONFIG)."""
 from __future__ import annotations
 
 import os
@@ -16,12 +16,12 @@ else:
 class IndexerConfig:
     """All runtime knobs. No application-specific logic lives here."""
 
-    application: str = ""  # must be set via aqua_cortex.toml or AQUA_CORTEX_APPLICATION env
+    application: str = ""  # must be set via hermes_memory_cortex.toml or AQUA_CORTEX_APPLICATION env
     vault_paths: list[str] = field(default_factory=list)
     llama_url: str = "http://localhost:18080"
     llama_model: str = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
     meili_url: str = "http://localhost:7700"
-    meili_index: str = "aqua_cortex"
+    meili_index: str = "hermes_memory_cortex"
     meili_key_file: str = "/run/secrets/meili_master_key"
     chunk_tokens: int = 350
     chunk_overlap: int = 75
@@ -39,7 +39,7 @@ class IndexerConfig:
         if path is None:
             path = os.environ.get(
                 "AQUA_CORTEX_CONFIG",
-                str(Path(__file__).resolve().parent.parent / "aqua_cortex.toml"),
+                str(Path(__file__).resolve().parent.parent / "hermes_memory_cortex.toml"),
             )
         p = Path(path)
         defaults = cls._default()

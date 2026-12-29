@@ -1,0 +1,6 @@
+[indexer]
+application = "smoke"
+vault_paths = ["/tmp/wt-hmc/tests/fixtures/vault"]
+chunk_tokens = 100
+chunk_overlap = 20
+embed_dim = 1536

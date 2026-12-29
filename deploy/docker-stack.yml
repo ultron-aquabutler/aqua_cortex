@@ -1,19 +1,20 @@
-# aqua_cortex stack — deploy on the HOME swarm.
+# hermes_memory_cortex stack — deploy on the HOME swarm.
 #
-# This file declares the `aqua_cortex_indexer` Swarm service with the
+# This file declares the `indexer` Swarm service (stack-scoped name
+# `hermes_memory_cortex_indexer`) with the
 # `swarm.cronjob.*` schedule labels attached. The cluster-wide
 # `docker-tools_cronjob` daemon (crazymax/swarm-cronjob in the docker-tools
 # stack, running on ironman) discovers those labels and scales the
 # service 0 -> 1 at the scheduled time, then back to 0 when the task exits.
 #
-# We intentionally do NOT declare a second `aqua_cortex_cron` service here
+# We intentionally do NOT declare a second `hermes_memory_cortex_cron` service here
 # — the docker-tools_cronjob daemon already covers it, and a second
 # swarm-cronjob container on the same `traefik_proxy` overlay fails with
 # an IPAM pool-collision error (observed live 2026-08-26). The standalone
-# scheduler option is preserved in `deploy/cron-aqua_cortex.yml` as an
+# scheduler option is preserved in `deploy/cron-hermes_memory_cortex.yml` as an
 # escape hatch for swarms that don't have docker-tools_cronjob.
 #
-# Important — application-level wiring lives in aqua_cortex.toml, not here.
+# Important — application-level wiring lives in hermes_memory_cortex.toml, not here.
 # Add a new application by editing the [indexer] application= field (or by
 # passing AQUA_CORTEX_APPLICATION to the container), NOT by editing this
 # compose file.
@@ -39,12 +40,19 @@ networks:
     name: traefik_proxy
 
 secrets:
+  # 2026-12-29: the legacy `meili_master_key` secret is an EMPTY shell
+  # (0 bytes when mounted). Every other Meili consumer in the swarm had
+  # already migrated to the versioned secret
+  # `docker-tools-meili-master-key_06dc4e6d` (32 bytes, verified as the
+  # live master key by sha256 against the Meili container's own file).
+  # The indexer was the last service still mounting the legacy one and
+  # was failing with HTTP 403 on POST /indexes.
   meili_master_key:
     external: true
-    name: meili_master_key
+    name: docker-tools-meili-master-key_06dc4e6d
 
 services:
-  aqua_cortex_indexer:
+  indexer:
     # 2026-09-10 (kanban t_29c21e9e): image tag is pinned to the SHA built
     # by Friday from commit that landed the dim-assertion + success-marker
     # + 3584-dim config. To roll a new version, rebuild with the same
@@ -54,7 +62,7 @@ services:
     # 2026-12-15 (kanban t_aa2a0184): the 2026-12-15 repoint from
     # llama.loc/3584-dim to embed.loc/1536-dim did NOT need an image
     # rebuild — LLAMA_URL / LLAMA_MODEL / EMBED_DIM are read from the
-    # environment at runtime and win over the baked-in aqua_cortex.toml
+    # environment at runtime and win over the baked-in hermes_memory_cortex.toml
     # (cortex/config.py:62-80). The same digest serves both. A rebuild is
     # only needed if cortex/ code itself changes.
     #
@@ -62,7 +70,7 @@ services:
     # it is NOT part of the Compose spec and `docker stack deploy` hard-fails
     # with "Additional property image_digest is not allowed". The @sha256
     # suffix on `image:` is already the digest pin; a second key is redundant.
-    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:d2187d4a96c3c5d9ee7aa71af66da7c365c0526f8297c7bbd3a95e58a280458f
+    image: registry.loc.wallacearizona.us/aqua_cortex_indexer@sha256:cd2746d903b10c7ea6ae39850a58674273f51cfbdf3da94cf6f18235cd0c31dc
     networks:
       - traefik_proxy
     environment:
@@ -91,16 +99,16 @@ services:
       # (verified 2026-12-15: dim=1536, L2 norm 1.0).
       #
       # Update LLAMA_MODEL and EMBED_DIM together if Ultron swaps the
-      # loaded model on the embedder. See aqua_cortex.toml for the
+      # loaded model on the embedder. See hermes_memory_cortex.toml for the
       # matching defaults. The env vars win over the TOML at runtime
       # (cortex/config.py:62-80), so this repoint needs no image rebuild.
       LLAMA_MODEL: "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
       EMBED_DIM: "1536"
       MEILI_URL: "https://meili.loc.wallacearizona.us"
-      MEILI_INDEX: "aqua_cortex"
+      MEILI_INDEX: "hermes_memory_cortex"
       MEILI_KEY_FILE: "/run/secrets/meili_master_key"
       # application is overridable here per-run; defaults to the value
-      # set in aqua_cortex.toml when unset.
+      # set in hermes_memory_cortex.toml when unset.
       #
       # 2026-10-26 (Bryan, option b): the Obsidian vault was reorganised on
       # ~2026-10-23 and the old top-level `AquaButler/` directory no longer
@@ -121,7 +129,7 @@ services:
       # (docs=18, index_count=3250), Meilisearch index grew 3250 -> 3268.
       #
       # NOTE: the container-side path below is authoritative. The
-      # aqua_cortex.toml fallback uses the host-side equivalent
+      # hermes_memory_cortex.toml fallback uses the host-side equivalent
       # (/mnt/shared-appdata/obsidian/Obsidian Vault/Homelab/30-AquaButler)
       # for running the indexer directly on a host.
       AQUA_CORTEX_VAULT_PATHS: "/vault/Homelab/30-AquaButler"
@@ -163,7 +171,7 @@ services:
         condition: none
       resources:
         limits:
-          memory: 512M
+          memory: 2G
         reservations:
           memory: 128M
       placement:

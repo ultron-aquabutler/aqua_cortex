@@ -95,12 +95,12 @@ class Embedder:
                         #
                         # Raise with the actual returned dim + the configured
                         # dim + the model name so the on-call can fix the
-                        # config (`embed_dim = N` in aqua_cortex.toml) or
+                        # config (`embed_dim = N` in hermes_memory_cortex.toml) or
                         # swap the loaded model on the llama.cpp server.
                         raise EmbeddingDimMismatch(
                             f"embedder: expected dim={self.dim}, got {len(vec)} "
                             f"for model={self.model!r}. Either update "
-                            f"embed_dim in aqua_cortex.toml to {len(vec)}, or "
+                            f"embed_dim in hermes_memory_cortex.toml to {len(vec)}, or "
                             f"swap the model loaded on the llama.cpp server "
                             f"to one that returns {self.dim}-dim vectors."
                         )

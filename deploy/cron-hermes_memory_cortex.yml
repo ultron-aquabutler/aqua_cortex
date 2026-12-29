@@ -1,12 +1,12 @@
-# aqua_cortex cron schedule — uses the cluster-wide `docker-tools_cronjob`
+# hermes_memory_cortex cron schedule — uses the cluster-wide `docker-tools_cronjob`
 # daemon (crazymax/swarm-cronjob in the `docker-tools` stack) to trigger
-# the `aqua_cortex_indexer` service once a day at 03:00 UTC.
+# the `indexer` service once a day at 03:00 UTC.
 #
 # Design: this repo DOES NOT declare a separate cron daemon service. The
 # existing `docker-tools_cronjob` daemon already runs on ironman, attached
 # to the `traefik_proxy` overlay network, and scans the entire swarm for
 # services carrying `swarm.cronjob.*` labels — it is not stack-namespaced.
-# The `aqua_cortex_indexer` service (declared in `docker-stack.yml`) carries
+# The `indexer` service (declared in `docker-stack.yml`) carries
 # those labels, so docker-tools_cronjob scales it from 0 -> 1 at the
 # scheduled time, waits for the task to exit, and scales it back to 0.
 #
@@ -14,17 +14,17 @@
 #   1. Document the chosen scheduler (criterion #5: confirm a scheduler
 #      that can mount the secret was chosen — `docker-tools_cronjob` does
 #      not itself read the secret; only the target indexer service does,
-#      and `aqua_cortex_aqua_cortex_indexer` mounts `meili_master_key` at
+#      and `hermes_memory_cortex_indexer` mounts `meili_master_key` at
 #      `/run/secrets/meili_master_key`).
 #   2. Provide a standalone-deploy escape hatch: if you ever want to run
-#      aqua_cortex on a swarm WITHOUT docker-tools_cronjob (e.g. a fresh
+#      hermes_memory_cortex on a swarm WITHOUT docker-tools_cronjob (e.g. a fresh
 #      test cluster), you can deploy the standalone scheduler service
 #      below by running:
 #         ./deploy/deploy-stack.sh \
-#           --compose deploy/cron-aqua_cortex.yml \
-#           --stack aqua_cortex \
+#           --compose deploy/cron-hermes_memory_cortex.yml \
+#           --stack hermes_memory_cortex \
 #           --context <mgr>
-#      and replace `aqua_cortex_indexer` in docker-stack.yml with a
+#      and replace `indexer` in docker-stack.yml with a
 #      version that does NOT carry the swarm.cronjob.* labels.
 #
 #      Use deploy/deploy-stack.sh, NOT a bare `docker stack deploy`: the
@@ -45,7 +45,7 @@ version: "3.8"
 # Optional standalone cron scheduler. NOT deployed by default. See the
 # header comment above for when to enable this.
 services:
-  aqua_cortex_cron:
+  hermes_memory_cortex_cron:
     image: crazymax/swarm-cronjob:latest
     environment:
       TZ: "UTC"

@@ -69,7 +69,7 @@ llama_model = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
 # Meilisearch on the home swarm (docker-tools stack). The master key is
 # mounted as a Docker secret at /run/secrets/meili_master_key.
 meili_url   = "http://docker-tools_meilisearch:7700"
-meili_index = "aqua_cortex"
+meili_index = "hermes_memory_cortex"
 meili_key_file = "/run/secrets/meili_master_key"
 
 # Chunking. 350 / 75 keeps each chunk under llama.cpp's per-request token

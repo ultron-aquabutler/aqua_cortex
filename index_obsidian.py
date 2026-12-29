@@ -10,7 +10,7 @@ Usage:
     AQUA_CORTEX_VAULT_PATHS=/path/to/vault/Homelab/30-AquaButler python3 index_obsidian.py
 
 Env overrides (see cortex/config.py for the full list):
-    AQUA_CORTEX_CONFIG    path to aqua_cortex.toml
+    HERMES_MEMORY_CORTEX_CONFIG    path to hermes_memory_cortex.toml
     AQUA_CORTEX_VAULT_PATHS  colon-separated vault roots
     LLAMA_URL, LLAMA_MODEL
     MEILI_URL, MEILI_INDEX, MEILI_KEY_FILE
@@ -66,7 +66,7 @@ def _resolve_vault_paths(cfg: IndexerConfig) -> list[Path]:
         # `Homelab/30-AquaButler/`. The pre-reorg guesses below are kept only
         # as a last-resort fallback for hosts still serving the OLD layout.
         # The canonical live mount is /mnt/nfs-appdata-<node>/obsidian/...
-        # (ironman, thor, deadpool, ...); see aqua_cortex.toml for the
+        # (ironman, thor, deadpool, ...); see hermes_memory_cortex.toml for the
         # authoritative default. Do NOT point at /mnt/Stor1 — that is a stale
         # separate copy with the pre-reorg layout.
         for guess in [
@@ -106,7 +106,7 @@ def _doc_title_for(path: Path) -> str:
 def run(cfg: IndexerConfig) -> int:
     roots = _resolve_vault_paths(cfg)
     if not roots:
-        log.error("no vault paths resolved; set vault_paths in aqua_cortex.toml")
+        log.error("no vault paths resolved; set vault_paths in hermes_memory_cortex.toml")
         return 2
 
     log.info("aqua_cortex %s starting", __version__)
@@ -254,11 +254,11 @@ def run(cfg: IndexerConfig) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="aqua_cortex_indexer")
+    parser = argparse.ArgumentParser(prog="hermes_memory_cortex_indexer")
     parser.add_argument(
         "--config",
-        default=os.environ.get("AQUA_CORTEX_CONFIG"),
-        help="path to aqua_cortex.toml",
+        default=os.environ.get("HERMES_MEMORY_CORTEX_CONFIG") or os.environ.get("AQUA_CORTEX_CONFIG"),
+        help="path to hermes_memory_cortex.toml",
     )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
