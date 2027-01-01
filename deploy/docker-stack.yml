@@ -40,16 +40,44 @@ networks:
     name: traefik_proxy
 
 secrets:
-  # 2026-12-29: the legacy `meili_master_key` secret is an EMPTY shell
-  # (0 bytes when mounted). Every other Meili consumer in the swarm had
-  # already migrated to the versioned secret
-  # `docker-tools-meili-master-key_06dc4e6d` (32 bytes, verified as the
-  # live master key by sha256 against the Meili container's own file).
-  # The indexer was the last service still mounting the legacy one and
-  # was failing with HTTP 403 on POST /indexes.
+  # 2027-01-01 (kanban t_472246ee): the stable, Hermes-owned secret name
+  # is back in force, and it now holds the CORRECT value.
+  #
+  # HISTORY
+  #   2026-12-29 (commit 391b015): this stack was repointed from the
+  #   stable name `meili_master_key` to the Doco content-hashed name
+  #   `docker-tools-meili-master-key_06dc4e6d` as a WORKAROUND, because
+  #   the then-live `meili_master_key` secret was an EMPTY shell (0 bytes
+  #   when mounted) and the indexer was failing with HTTP 403 on
+  #   POST /indexes. That workaround coupled this consumer to the VALUE
+  #   of the key: the name encodes sha256(value)[:8], so any rotation of
+  #   the Meili master key mints a new secret name and this compose
+  #   would pin a name that no longer holds the key.
+  #
+  #   2027-01-01: the orphaned `meili_master_key` secret was found to
+  #   hold a stale 32-byte value (sha256 37840172...) — not empty, but
+  #   also not the live Meili master key (sha256 06dc4e6d...). It was
+  #   referenced by NO service, so it was replaced outright.
+  #
+  # WHY THE STABLE NAME
+  #   `meili_master_key` is the canonical name for this credential and
+  #   is declared by name in `deploy/sync-meili-master-key-secret.sh`,
+  #   which materialises it from the Infisical `shared` project. The
+  #   consumer no longer names a value-derived object, so a rotation
+  #   changes the VALUE inside one stable name instead of minting a new
+  #   name that this compose would have to chase.
+  #
+  #   The Doco-hashed secret `docker-tools-meili-master-key_06dc4e6d`
+  #   still exists and is still what `docker-tools_meilisearch` mounts.
+  #   It is NOT to be deleted while that service references it.
+  #
+  #   The Swarm secret name and the value inside it are decoupled: a
+  #   Swarm secret is immutable, so rotating the value means recreating
+  #   the secret and repointing the service. See
+  #   deploy/sync-meili-master-key-secret.sh for the exact procedure.
   meili_master_key:
     external: true
-    name: docker-tools-meili-master-key_06dc4e6d
+    name: meili_master_key
 
 services:
   indexer:
