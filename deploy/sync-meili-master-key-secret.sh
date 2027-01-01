@@ -57,7 +57,7 @@ set -euo pipefail
 
 SHARED_ENV_FILE="${SHARED_ENV_FILE:-/etc/agent-vault/infisical-shared.env}"
 SECRET_NAME="${SECRET_NAME:-meili_master_key}"
-CANONICAL_SECRET_ID_FILE="${CANONICAL_SECRET_ID_FILE:-/run/meili_master_key.secretid}"
+CANONICAL_SECRET_ID_FILE="${CANONICAL_SECRET_ID_FILE:-${HOME}/.local/state/ultron-secrets/meili_master_key.secretid}"
 PROBE_IMAGE="${PROBE_IMAGE:-alpine:3}"
 PROBE_NODE="${PROBE_NODE:-ironman}"
 
@@ -205,8 +205,11 @@ probe_secret_digest() {
   local name="$1"
   local svc="ultron-secretprobe-$$"
   d service rm "$svc" >/dev/null 2>&1 || true
-  d service create --name "$svc" --replicas 1 \
-      --restart-condition none \
+  # --detach: the create must not block on convergence. A probe task that
+  # exits 0 with restart-condition none never converges (0 running of 1
+  # desired), so a waiting create hangs forever. The default restart policy
+  # is used so the task actually runs, and --detach returns immediately.
+  d service create --detach --name "$svc" --replicas 1 \
       --constraint "node.labels.hostname == ${PROBE_NODE}" \
       --secret "source=${name},target=probe_secret,mode=0444,uid=0,gid=0" \
       "$PROBE_IMAGE" sh -c \
@@ -239,9 +242,23 @@ repoint_consumer() {
   old_name="$(printf '%s' "$spec" | python3 -c 'import json,sys; s=json.load(sys.stdin)[0]; print(s.get("SecretName",""))')"
   [[ "$old_name" == "$new_name" ]] && { echo "  $svc: already on $new_name"; return 0; }
   echo "  $svc: $old_name -> $new_name (target=$target mode=$mode uid=$uid gid=$gid)"
-  d service update --secret-rm "$old_name" \
+  d service update --detach --secret-rm "$old_name" \
       --secret-add "source=${new_name},target=${target},mode=${mode},uid=${uid},gid=${gid}" \
       "$svc" >/dev/null
+}
+
+# Wait until a consumer's SPEC names the expected secret. The spec is
+# authoritative; task convergence is not (the indexer is a cron job whose
+# task runs to completion and exits).
+wait_for_secret() {
+  local svc="$1" want="$2" limit="${3:-90}" i=0 got=""
+  while [[ $i -lt $limit ]]; do
+    got="$(d service inspect "$svc" --format '{{range .Spec.TaskTemplate.ContainerSpec.Secrets}}{{.SecretName}}{{end}}' 2>/dev/null)"
+    [[ "$got" == "$want" ]] && { echo "  $svc spec -> $got (${i}s)"; return 0; }
+    sleep 1; i=$((i+1))
+  done
+  echo "  TIMEOUT: $svc spec shows '$got', expected '$want'" >&2
+  return 1
 }
 
 # --- status ---------------------------------------------------------------
@@ -316,9 +333,9 @@ done
 
 echo "== converge =="
 for c in "${CONSUMERS[@]}"; do
-  d service update --force "$c" >/dev/null 2>&1 || true
+  d service update --detach --force "$c" >/dev/null 2>&1 || true
 done
-sleep 15
+wait_for_secret "${CONSUMERS[0]}" "$CANDIDATE" 90 || exit 5
 
 echo "== verify candidate =="
 for c in "${CONSUMERS[@]}"; do
@@ -337,16 +354,18 @@ echo "== publish canonical name =="
 d_in secret create "$SECRET_NAME" - < "$TMPV" >/dev/null
 CANON_ID="$(secret_id_of "$SECRET_NAME")"
 echo "  created ${SECRET_NAME}  id=${CANON_ID}"
-printf '%s\n' "$CANON_ID" > "$CANONICAL_SECRET_ID_FILE" 2>/dev/null || true
+mkdir -p "$(dirname "$CANONICAL_SECRET_ID_FILE")" 2>/dev/null || true
+printf '%s\n' "$CANON_ID" > "$CANONICAL_SECRET_ID_FILE" 2>/dev/null \
+  || echo "  (note: could not record the secret id in $CANONICAL_SECRET_ID_FILE)"
 
 echo "== repoint to canonical =="
 for c in "${CONSUMERS[@]}"; do
   repoint_consumer "$c" "$SECRET_NAME"
 done
 for c in "${CONSUMERS[@]}"; do
-  d service update --force "$c" >/dev/null 2>&1 || true
+  d service update --detach --force "$c" >/dev/null 2>&1 || true
 done
-sleep 15
+wait_for_secret "${CONSUMERS[0]}" "$SECRET_NAME" 90 || exit 5
 
 echo "== verify canonical =="
 for c in "${CONSUMERS[@]}"; do
